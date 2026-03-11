@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 #
-# Copyright © 2023 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2023, 2025-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
