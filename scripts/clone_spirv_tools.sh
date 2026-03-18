@@ -17,7 +17,7 @@ rm -rf $SPIRV_TOOLS_DIR
 
 echo "+++ Cloning SPIRV-Tools"
 git clone https://github.com/KhronosGroup/SPIRV-Tools.git $SPIRV_TOOLS_DIR
+AssertZeroExitCode "Cloning SPIRV-Tools repository failed"
 
-pushd $SPIRV_TOOLS_DIR > /dev/null
-  git checkout $SPIRV_TOOLS_REVISION
-popd > /dev/null
+git -C $SPIRV_TOOLS_DIR checkout $SPIRV_TOOLS_REVISION
+AssertZeroExitCode "Checking out SPIRV-Tools revision $SPIRV_TOOLS_REVISION failed"

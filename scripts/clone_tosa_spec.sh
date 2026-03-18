@@ -16,7 +16,7 @@ TOSA_SPEC_REVISION="v1.0"
 
 echo "+++ Cloning Tosa Specification"
 git clone https://github.com/arm/tosa-specification.git $TOSA_SPEC_DIR
+AssertZeroExitCode "Cloning Tosa Specification repository failed"
 
-pushd $TOSA_SPEC_DIR > /dev/null
-  git checkout $TOSA_SPEC_REVISION
-popd > /dev/null
+git -C $TOSA_SPEC_DIR checkout $TOSA_SPEC_REVISION
+AssertZeroExitCode "Checking out Tosa Specification revision $TOSA_SPEC_REVISION failed"

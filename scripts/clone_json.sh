@@ -19,7 +19,7 @@ JSON_REVISION="tags/v3.11.3"
 echo "+++ Cloning JSON"
 mkdir -p $JSON_DIR
 git clone https://github.com/nlohmann/json.git $JSON_DIR
+AssertZeroExitCode "Cloning JSON repository failed"
 
-pushd $JSON_DIR > /dev/null
-  git checkout $JSON_REVISION
-popd > /dev/null
+git -C $JSON_DIR checkout $JSON_REVISION
+AssertZeroExitCode "Checking out JSON revision $JSON_REVISION failed"

@@ -14,5 +14,9 @@ cd $EXTERNAL_DIR
 
 if [ ! -d googletest ]; then
     echo "+++ Cloning googletest"
-    git clone https://github.com/google/googletest.git && cd googletest && git checkout $GOOGLE_TEST_REVISION
+    git clone https://github.com/google/googletest.git
+    AssertZeroExitCode "Cloning googletest repository failed"
+
+    git -C googletest checkout $GOOGLE_TEST_REVISION
+    AssertZeroExitCode "Checking out googletest revision $GOOGLE_TEST_REVISION failed"
 fi

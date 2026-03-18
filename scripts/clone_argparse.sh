@@ -19,7 +19,8 @@ ARGPARSE_REVISION="tags/v3.1"
 echo "+++ Cloning Argparse"
 mkdir -p $ARGPARSE_DIR
 git clone https://github.com/p-ranav/argparse.git $ARGPARSE_DIR
+AssertZeroExitCode "Cloning Argparse failed"
 
-pushd $ARGPARSE_DIR > /dev/null
-  git checkout $ARGPARSE_REVISION
-popd > /dev/null
+
+git -C $ARGPARSE_DIR checkout $ARGPARSE_REVISION
+AssertZeroExitCode "Checking out Argparse revision $ARGPARSE_REVISION failed"

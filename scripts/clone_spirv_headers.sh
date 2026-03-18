@@ -18,7 +18,7 @@ SPIRV_HEADERS_REVISION="01e0577914a75a2569c846778c2f93aa8e6feddd" # Pinned SHA o
 echo "+++ Cloning SPIRV-Headers"
 mkdir -p SPIRV_HEADERS_DIR
 git clone https://github.com/KhronosGroup/SPIRV-Headers.git $SPIRV_HEADERS_DIR
+AssertZeroExitCode "Cloning SPIRV-Headers repository failed"
 
-pushd $SPIRV_HEADERS_DIR > /dev/null
-  git checkout $SPIRV_HEADERS_REVISION
-popd > /dev/null
+git -C $SPIRV_HEADERS_DIR checkout $SPIRV_HEADERS_REVISION
+AssertZeroExitCode "Checking out SPIRV-Headers revision $SPIRV_HEADERS_REVISION failed"
