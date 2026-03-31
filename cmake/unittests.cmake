@@ -1,5 +1,5 @@
 #
-# Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
@@ -62,6 +62,7 @@ add_executable(tosa_for_spirv_tests ${UNITTEST_SRCS})
 target_include_directories(tosa_for_spirv_tests PRIVATE
   ${CMAKE_SOURCE_DIR}/include
   ${CMAKE_SOURCE_DIR}/src
+  ${SPIRV_TOOLS_SOURCE_PATH}/include
   ${TOOLS_PATH}/utils/include
   ${TOOLS_PATH}/utils/src)
 

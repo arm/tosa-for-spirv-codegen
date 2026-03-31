@@ -1,5 +1,5 @@
 #
-# Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
@@ -42,22 +42,17 @@ set(UTILS_SOURCE
     src/StringUtils.cpp)
 add_library(utils ${UTILS_SOURCE})
 
-target_include_directories(utils PRIVATE SPIRV_TOOLS_SOURCE_PATH)
+target_include_directories(utils PRIVATE ${SPIRV_TOOLS_SOURCE_PATH}/include)
 target_include_directories(utils PUBLIC include)
 target_include_directories(utils PUBLIC src)
-target_include_directories(utils PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(utils PRIVATE ${TFSC_ROOT}/src)
 target_include_directories(utils PUBLIC ${SPIRV_HEADERS_SOURCE_PATH}/include)
 target_include_directories(utils PUBLIC ${SPIRV_HEADERS_SOURCE_PATH})
 target_include_directories(utils PUBLIC ${GOOGLETEST_PATH}/googletest/include)
 
-target_link_libraries(utils PUBLIC tosa_for_spirv_codegen)
-
-# Find symbols for spvtools::SpirvTools::IsValid() etc.
-set(SPIRV_TOOLS_LIBRARY libSPIRV-Tools.a)
-find_library(SPIRV_TOOLS_LIBRARY_PATH
-             NAMES ${SPIRV_TOOLS_LIBRARY}
-             HINTS ${SPIRV_TOOLS_BUILD_PATH}/source
-             NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+target_link_libraries(utils PUBLIC
+                      tosa_for_spirv_codegen
+                      ${SPV_TOOLS_TGT})
 
 # Find TOSA Serialization Library
 set(TOSA_SERIALIZATION_LIBRARY libtosa_serialization_lib.a)
@@ -90,19 +85,4 @@ else()
     message(STATUS "Flatbuffers library located at: ${FLATBUFFERS_LIBRARY_PATH}")
     target_link_libraries(utils PUBLIC
             -Wl,--whole-archive ${FLATBUFFERS_LIBRARY_PATH} -Wl,--no-whole-archive)
-endif()
-
-target_link_libraries(utils PUBLIC
-                      -Wl,--whole-archive
-                      -Wl,--no-whole-archive)
-
-if(NOT SPIRV_TOOLS_LIBRARY_PATH)
-    message(WARNING "SPIRV-Tools library (${SPIRV_TOOLS_LIBRARY}) not found.")
-else()
-    message(STATUS "SPIRV-Tools library located at: ${SPIRV_TOOLS_LIBRARY_PATH}")
-    target_link_libraries(utils PUBLIC ${SPIRV_TOOLS_LIBRARY_PATH})
-endif()
-
-if(SPV_TOOLS_TGT)
-    target_link_libraries(utils PUBLIC ${SPV_TOOLS_TGT})
 endif()

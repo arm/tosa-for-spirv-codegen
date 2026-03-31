@@ -1,5 +1,5 @@
 #
-# Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
@@ -53,8 +53,8 @@ target_include_directories(tosaSerializationParser PRIVATE ${TOOLS_PATH}/parsers
 target_include_directories(tosaSerializationParser PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/include)
 target_include_directories(tosaSerializationParser PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/third_party/half/include)
 
-# Include SPIR-V headers
-target_include_directories(tosa_for_spirv_codegen PUBLIC ${SPIRV_TOOLS_SOURCE_PATH}/include)
+# Keep SPIR-V tool headers out of the installed public interface.
+target_include_directories(tosa_for_spirv_codegen PRIVATE ${SPIRV_TOOLS_SOURCE_PATH}/include)
 target_link_libraries(tosaSerializationParser PUBLIC tosa_for_spirv_codegen)
 
 # Gather the headers to be installed

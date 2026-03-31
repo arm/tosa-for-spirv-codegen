@@ -1,5 +1,5 @@
 #
-# Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
@@ -7,6 +7,7 @@ cmake_minimum_required(VERSION 3.7.0)
 project(tosa_for_spirv_codegen)
 
 include(GNUInstallDirs)  # Ensure standard install directory variables are defined
+include(CMakePackageConfigHelpers)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -96,11 +97,6 @@ add_library(tosa_for_spirv_codegen
     src/Operand.cpp
     src/SPIRVDefinitions.cpp)
 
-target_include_directories(tosa_for_spirv_codegen PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/include/spirv
-    ${CMAKE_CURRENT_SOURCE_DIR}/include/tosa)
-
 file(READ ${CMAKE_CURRENT_LIST_DIR}/include/Version.hpp versionFile)
 
 # Parse the TFSC version components
@@ -108,16 +104,29 @@ string(REGEX MATCH "#define TFSC_MAJOR_VERSION ([0-9]*)" _ ${versionFile})
 set(TFSC_MAJOR_VERSION ${CMAKE_MATCH_1})
 string(REGEX MATCH "#define TFSC_MINOR_VERSION ([0-9]*)" _ ${versionFile})
 set(TFSC_MINOR_VERSION ${CMAKE_MATCH_1})
+string(REGEX MATCH "#define TFSC_PATCH_VERSION ([0-9]*)" _ ${versionFile})
+set(TFSC_PATCH_VERSION ${CMAKE_MATCH_1})
 
 # Define LIB version
 set(TFSC_LIB_VERSION "${TFSC_MAJOR_VERSION}.${TFSC_MINOR_VERSION}")
+set(TFSC_VERSION "${TFSC_MAJOR_VERSION}.${TFSC_MINOR_VERSION}.${TFSC_PATCH_VERSION}")
+set(TFSC_INSTALL_INCLUDEDIR "${CMAKE_INSTALL_INCLUDEDIR}/tosa_for_spirv_codegen")
+set(TFSC_CMAKE_PACKAGE_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/tosa_for_spirv_codegen")
 
 set_target_properties(tosa_for_spirv_codegen PROPERTIES VERSION ${TFSC_LIB_VERSION} SOVERSION ${TFSC_MAJOR_VERSION})
 
-target_include_directories(tosa_for_spirv_codegen PRIVATE
-    src
-    ${SPIRV_HEADERS_SOURCE_PATH}/include
-    ${SPIRV_HEADERS_SOURCE_PATH})
+target_include_directories(tosa_for_spirv_codegen
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include/spirv>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include/tosa>
+        $<BUILD_INTERFACE:${SPIRV_HEADERS_SOURCE_PATH}>
+        $<INSTALL_INTERFACE:${TFSC_INSTALL_INCLUDEDIR}>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+    PRIVATE
+        src
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/spirv
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/tosa)
 
 # Optional components
 if(BUILD_TOSA_SERIALIZATION_PARSER)
@@ -135,7 +144,7 @@ if(BUILD_TOSA_REGEN)
     add_subdirectory(${TOOLS_PATH}/tosa-regen)
 endif()
 
-if(BUILD_UNITTESTS)
+if(BUILD_UNITTESTS OR BUILD_TOSA_REGEN)
     add_subdirectory(${TOOLS_PATH}/utils)
 endif()
 
@@ -143,19 +152,8 @@ if(BUILD_UNITTESTS)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/unittests.cmake)
 endif()
 
-# install include directories into their respective folders
-install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/include/TosaForSpirvCodegen.hpp
-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tosa_for_spirv_codegen)
-
-install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/tosa
-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tosa_for_spirv_codegen)
-
-install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/spirv
-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tosa_for_spirv_codegen)
-
-install(TARGETS tosa_for_spirv_codegen)
 if(ML_SDK_BUILD_DOCS)
     include(docs/docs.cmake)
 endif()
 
-install(TARGETS tosa_for_spirv_codegen)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/packaging.cmake)
