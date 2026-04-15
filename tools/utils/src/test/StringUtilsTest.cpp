@@ -1,6 +1,6 @@
 
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 #include "spirv/unified1/spirv.hpp"
@@ -68,14 +68,18 @@ TEST(TestUtils, OperandToString_LiteralString)
 TEST(TestUtils, OperandToString_InvalidType)
 {
     Operand op;
+    // Intentionally using out-of-range value to test error handling
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wconversion"
     op.m_Type = static_cast<OperandType>(999);
+#pragma GCC diagnostic pop
     EXPECT_THROW(testutils::OperandToString(op), std::runtime_error);
 }
 
 TEST(TestUtils, InstructionToString_WithOperands)
 {
     Instruction instr;
-    instr.m_Opcode = spv::OpExtInst;
+    instr.m_Opcode = spv::Op::OpExtInst;
     instr.m_Operands.push_back(Operand{1, RES_ID});
     instr.m_Operands.push_back(Operand{42, LITERAL_WORD});
 

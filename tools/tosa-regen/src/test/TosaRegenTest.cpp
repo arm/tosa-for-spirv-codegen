@@ -1,28 +1,27 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
 #include <AssemblyUtils.hpp>
 #include <Graph.hpp>
 #include <Instruction.hpp>
+#include <ModuleComparator.hpp>
 #include <OpTestUtils.hpp>
 #include <Operand.hpp>
 #include <OperatorEnum.hpp>
+#include <StringUtils.hpp>
 #include <Tensor.hpp>
-#include <TosaOperator.hpp>
-#include <TosaSerializationParser.hpp>
-#include <TosaRegen.hpp>
 #include <TosaForSpirvCodegen.hpp>
-#include <spirvmodels/TensorName.hpp>
+#include <TosaOperator.hpp>
+#include <TosaRegen.hpp>
+#include <TosaSerializationParser.hpp>
 
 #include <algorithm>
 #include <cstdio>
 #include <functional>
 #include <stdexcept>
 #include <string>
-#include <sstream>
-#include <regex>
 
 #include <gtest/gtest.h>
 
@@ -32,13 +31,27 @@
 
 using namespace tosaregen;
 
+namespace tosaregen
+{
+::tosa::DType GetTosaSerializationType(tfsc::tosa::DataType type);
+::tosa::DType GetTosaAccType(uint32_t idx);
+std::unique_ptr<::tosa::TosaAttributeBase> GetTosaAttribute(tfsc::tosa::OperatorEnum op,
+                                                            std::vector<tfsc::tosa::Attribute> attributes);
+std::string GetTosaSerializationTensorName(const uint32_t& tensorId,
+                                           const uint8_t& tensorIdx,
+                                           const std::map<uint32_t, std::string>& tensorNameMap,
+                                           const std::string& tensorNamePrefix);
+void SortTosaSerializationOperators(std::vector<std::unique_ptr<::tosa::TosaSerializationOperator>>& operators,
+                                    std::vector<std::string>& graphInputNames);
+} // namespace tosaregen
+
 bool Spirv2tosaTest(const std::vector<TosaOperator> ops, const std::vector<std::string> opDeclarations)
 {
     std::shared_ptr<tfsc::spirv::Module> module = tfsc::CreateModule(tfsc::TOSAVersion::v1_0);
     tfsc::tosa::Graph graph{module};
 
     // Generate graph with multiple operators
-    for (const auto op : ops)
+    for (const auto& op : ops)
     {
         std::vector<tfsc::tosa::ResId> inputIds;
         for (size_t inputIdx = 0; inputIdx < op.inputs.size(); ++inputIdx)
@@ -46,7 +59,8 @@ bool Spirv2tosaTest(const std::vector<TosaOperator> ops, const std::vector<std::
             switch (op.inputs[inputIdx].type)
             {
                 case TosaInputType::Dynamic:
-                    inputIds.push_back(graph.AddInput(op.inputs[inputIdx].GetTensor(), inputIdx));
+                    inputIds.push_back(
+                        graph.AddInput(op.inputs[inputIdx].GetTensor(), static_cast<unsigned int>(inputIdx)));
                     break;
                 case TosaInputType::GraphConstant:
                     inputIds.push_back(graph.AddGraphConstant(op.inputs[inputIdx].GetTensor()));
@@ -81,7 +95,7 @@ bool Spirv2operatorsTest(const std::vector<TosaOperator>& ops,
     tfsc::tosa::Graph graph{module};
 
     // Generate graph with multiple operators
-    for (const auto op : ops)
+    for (const auto& op : ops)
     {
         std::vector<tfsc::tosa::ResId> inputIds;
         for (const auto& currentOp : op.inputs)
@@ -251,18 +265,18 @@ TEST(Spirv2TosaTest, Spirv2operatorsGraphInputOrderTest)
     std::vector<tfsc::tosa::ResId> inputIds;
     for (size_t idx = 0; idx < generatedOp[0].inputs.size(); ++idx)
     {
-        const auto& in = generatedOp[0].inputs[idx];
-        switch (in.type)
+        switch (generatedOp[0].inputs[idx].type)
         {
             case TosaInputType::Dynamic:
             {
-                const auto& inputId = graph2.AddInput(in.GetTensor(), in.bindingId);
+                const auto& inputId =
+                    graph2.AddInput(generatedOp[0].inputs[idx].GetTensor(), static_cast<unsigned int>(idx));
                 inputIds.push_back(inputId);
             }
             break;
             case TosaInputType::GraphConstant:
             {
-                const auto& graphConstId = graph2.AddGraphConstant(in.GetTensor());
+                const auto& graphConstId = graph2.AddGraphConstant(generatedOp[0].inputs[idx].GetTensor());
                 inputIds.push_back(graphConstId);
             }
             break;
@@ -283,13 +297,8 @@ TEST(Spirv2TosaTest, Spirv2operatorsGraphInputOrderTest)
     graph2.AddOutput(output2[0], 0);
     graph2.FinalizeGraph();
 
-    std::vector<uint32_t> spirv = tfsc::WriteToBinary(module);
-    std::vector<uint32_t> spirv2 = tfsc::WriteToBinary(module2);
-    const auto actualText = testutils::DisassembleSPIRV(spirv, false);
-    const auto actualText2 = testutils::DisassembleSPIRV(spirv2, false);
-    const auto actualBinary = tfsc::WriteToBinary(testutils::LoadSPIRVDisassembly(actualText));
-    const auto expectedBinary = tfsc::WriteToBinary(testutils::LoadSPIRVDisassembly(actualText2));
-    EXPECT_EQ(actualBinary, expectedBinary);
+    const auto diff = testutils::CompareModules(module, module2);
+    EXPECT_TRUE(diff.empty());
 }
 
 TEST(Spirv2TosaTest, Spirv2OperatorsGraphMultiOutputTest)
@@ -424,12 +433,236 @@ TEST(Spirv2TosaTest, GetResIdNumberTest)
     EXPECT_THROW(GetResIdNumber(resId2), std::runtime_error);
 }
 
+TEST(Spirv2TosaTest, GetTosaSerializationTypeAndAccumulatorMappings)
+{
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::int4_t), ::tosa::DType_INT4);
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::uint8_t), ::tosa::DType_INT8);
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::int8_t), ::tosa::DType_INT8);
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::uint16_t), ::tosa::DType_INT16);
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::int16_t), ::tosa::DType_INT16);
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::uint32_t), ::tosa::DType_INT32);
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::int32_t), ::tosa::DType_INT32);
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::int48_t), ::tosa::DType_INT48);
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::float16_t), ::tosa::DType_FP16);
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::float32_t), ::tosa::DType_FP32);
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::bfloat16_t), ::tosa::DType_BF16);
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::bool_t), ::tosa::DType_BOOL);
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::int64_t), ::tosa::DType_UNKNOWN);
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::null_t), ::tosa::DType_UNKNOWN);
+
+    EXPECT_EQ(GetTosaAccType(1), ::tosa::DType_INT32);
+    EXPECT_EQ(GetTosaAccType(2), ::tosa::DType_FP16);
+    EXPECT_EQ(GetTosaAccType(3), ::tosa::DType_FP32);
+    EXPECT_EQ(GetTosaAccType(4), ::tosa::DType_INT48);
+    EXPECT_EQ(GetTosaAccType(0), ::tosa::DType_UNKNOWN);
+    EXPECT_EQ(GetTosaAccType(99), ::tosa::DType_UNKNOWN);
+}
+
+TEST(Spirv2TosaTest, GetTosaAttributeCreatesStructuredAttributes)
+{
+    {
+        const auto attribute = GetTosaAttribute(
+            tfsc::tosa::OperatorEnum::ArgMax,
+            {tfsc::tosa::Attribute{{3}, tfsc::tosa::DataType::int32_t, {1}},
+             tfsc::tosa::Attribute{std::vector<uint32_t>{static_cast<uint32_t>(::tosa::NanPropagationMode_IGNORE)},
+                                   tfsc::tosa::DataType::int32_t,
+                                   {1}}});
+        const auto* typed = dynamic_cast<::tosa::TosaArgMaxAttribute*>(attribute.get());
+        ASSERT_NE(typed, nullptr);
+        EXPECT_EQ(typed->axis(), 3);
+        EXPECT_EQ(typed->nan_mode(), ::tosa::NanPropagationMode_IGNORE);
+    }
+    {
+        const auto attribute =
+            GetTosaAttribute(tfsc::tosa::OperatorEnum::AvgPool2d,
+                             {tfsc::tosa::Attribute{{2, 3}, tfsc::tosa::DataType::int32_t, {2}},
+                              tfsc::tosa::Attribute{{4, 5}, tfsc::tosa::DataType::int32_t, {2}},
+                              tfsc::tosa::Attribute{{6, 7, 8, 9}, tfsc::tosa::DataType::int32_t, {4}},
+                              tfsc::tosa::Attribute{{2}, tfsc::tosa::DataType::int32_t, {1}}});
+        const auto* typed = dynamic_cast<::tosa::TosaAvgPool2dAttribute*>(attribute.get());
+        ASSERT_NE(typed, nullptr);
+        EXPECT_EQ(typed->kernel(), std::vector<int32_t>({2, 3}));
+        EXPECT_EQ(typed->stride(), std::vector<int32_t>({4, 5}));
+        EXPECT_EQ(typed->pad(), std::vector<int32_t>({6, 7, 8, 9}));
+        EXPECT_EQ(typed->acc_type(), ::tosa::DType_FP16);
+    }
+    {
+        const auto attribute =
+            GetTosaAttribute(tfsc::tosa::OperatorEnum::Conv2d,
+                             {tfsc::tosa::Attribute{{1, 1, 2, 2}, tfsc::tosa::DataType::int32_t, {4}},
+                              tfsc::tosa::Attribute{{3, 4}, tfsc::tosa::DataType::int32_t, {2}},
+                              tfsc::tosa::Attribute{{5, 6}, tfsc::tosa::DataType::int32_t, {2}},
+                              tfsc::tosa::Attribute{{4}, tfsc::tosa::DataType::int32_t, {1}},
+                              tfsc::tosa::Attribute{{1}, tfsc::tosa::DataType::bool_t, {1}}});
+        const auto* typed = dynamic_cast<::tosa::TosaConv2dAttribute*>(attribute.get());
+        ASSERT_NE(typed, nullptr);
+        EXPECT_EQ(typed->pad(), std::vector<int32_t>({1, 1, 2, 2}));
+        EXPECT_EQ(typed->stride(), std::vector<int32_t>({3, 4}));
+        EXPECT_EQ(typed->dilation(), std::vector<int32_t>({5, 6}));
+        EXPECT_TRUE(typed->local_bound());
+        EXPECT_EQ(typed->acc_type(), ::tosa::DType_INT48);
+    }
+    {
+        const auto attribute = GetTosaAttribute(tfsc::tosa::OperatorEnum::Fft2d,
+                                                {tfsc::tosa::Attribute{{1}, tfsc::tosa::DataType::bool_t, {1}},
+                                                 tfsc::tosa::Attribute{{0}, tfsc::tosa::DataType::bool_t, {1}}});
+        const auto* typed = dynamic_cast<::tosa::TosaFFT2dAttribute*>(attribute.get());
+        ASSERT_NE(typed, nullptr);
+        EXPECT_TRUE(typed->inverse());
+        EXPECT_FALSE(typed->local_bound());
+    }
+    {
+        const auto attribute = GetTosaAttribute(tfsc::tosa::OperatorEnum::TransposeConv2d,
+                                                {tfsc::tosa::Attribute{{7, 8}, tfsc::tosa::DataType::int32_t, {2}},
+                                                 tfsc::tosa::Attribute{{9, 10}, tfsc::tosa::DataType::int32_t, {2}},
+                                                 tfsc::tosa::Attribute{{3}, tfsc::tosa::DataType::int32_t, {1}},
+                                                 tfsc::tosa::Attribute{{1}, tfsc::tosa::DataType::bool_t, {1}}});
+        const auto* typed = dynamic_cast<::tosa::TosaTransposeConv2dAttribute*>(attribute.get());
+        ASSERT_NE(typed, nullptr);
+        EXPECT_EQ(typed->out_pad(), std::vector<int32_t>({7, 8}));
+        EXPECT_EQ(typed->stride(), std::vector<int32_t>({9, 10}));
+        EXPECT_TRUE(typed->local_bound());
+        EXPECT_EQ(typed->acc_type(), ::tosa::DType_FP32);
+    }
+    {
+        const auto attribute = GetTosaAttribute(
+            tfsc::tosa::OperatorEnum::Clamp,
+            {tfsc::tosa::Attribute{{1, 2}, tfsc::tosa::DataType::uint8_t, {2}},
+             tfsc::tosa::Attribute{{3, 4}, tfsc::tosa::DataType::uint8_t, {2}},
+             tfsc::tosa::Attribute{std::vector<uint32_t>{static_cast<uint32_t>(::tosa::NanPropagationMode_PROPAGATE)},
+                                   tfsc::tosa::DataType::int32_t,
+                                   {1}}});
+        const auto* typed = dynamic_cast<::tosa::TosaClampAttribute*>(attribute.get());
+        ASSERT_NE(typed, nullptr);
+        EXPECT_EQ(typed->min_val(), std::vector<uint8_t>({1, 2}));
+        EXPECT_EQ(typed->max_val(), std::vector<uint8_t>({3, 4}));
+        EXPECT_EQ(typed->nan_mode(), ::tosa::NanPropagationMode_PROPAGATE);
+    }
+}
+
+TEST(Spirv2TosaTest, GetTosaAttributeCreatesScalarAndFallbackAttributes)
+{
+    {
+        const auto attribute = GetTosaAttribute(tfsc::tosa::OperatorEnum::ArithmeticRightShift,
+                                                {tfsc::tosa::Attribute{{1}, tfsc::tosa::DataType::bool_t, {1}}});
+        const auto* typed = dynamic_cast<::tosa::TosaArithmeticRightShiftAttribute*>(attribute.get());
+        ASSERT_NE(typed, nullptr);
+        EXPECT_TRUE(typed->round());
+    }
+    {
+        const auto attribute = GetTosaAttribute(
+            tfsc::tosa::OperatorEnum::Maximum,
+            {tfsc::tosa::Attribute{std::vector<uint32_t>{static_cast<uint32_t>(::tosa::NanPropagationMode_IGNORE)},
+                                   tfsc::tosa::DataType::int32_t,
+                                   {1}}});
+        const auto* typed = dynamic_cast<::tosa::TosaMaximumAttribute*>(attribute.get());
+        ASSERT_NE(typed, nullptr);
+        EXPECT_EQ(typed->nan_mode(), ::tosa::NanPropagationMode_IGNORE);
+    }
+    {
+        const auto attribute = GetTosaAttribute(
+            tfsc::tosa::OperatorEnum::ReduceMax,
+            {tfsc::tosa::Attribute{{5}, tfsc::tosa::DataType::int32_t, {1}},
+             tfsc::tosa::Attribute{std::vector<uint32_t>{static_cast<uint32_t>(::tosa::NanPropagationMode_PROPAGATE)},
+                                   tfsc::tosa::DataType::int32_t,
+                                   {1}}});
+        const auto* typed = dynamic_cast<::tosa::TosaReduceMaxAttribute*>(attribute.get());
+        ASSERT_NE(typed, nullptr);
+        EXPECT_EQ(typed->axis(), 5);
+        EXPECT_EQ(typed->nan_mode(), ::tosa::NanPropagationMode_PROPAGATE);
+    }
+    {
+        const auto attribute = GetTosaAttribute(tfsc::tosa::OperatorEnum::Reverse,
+                                                {tfsc::tosa::Attribute{{2}, tfsc::tosa::DataType::int32_t, {1}}});
+        const auto* typed = dynamic_cast<::tosa::TosaReverseAttribute*>(attribute.get());
+        ASSERT_NE(typed, nullptr);
+        EXPECT_EQ(typed->axis(), 2);
+    }
+    {
+        const auto attribute = GetTosaAttribute(tfsc::tosa::OperatorEnum::Transpose,
+                                                {tfsc::tosa::Attribute{{2, 0, 1}, tfsc::tosa::DataType::int32_t, {3}}});
+        const auto* typed = dynamic_cast<::tosa::TosaTransposeAttribute*>(attribute.get());
+        ASSERT_NE(typed, nullptr);
+        EXPECT_EQ(typed->perms(), std::vector<int32_t>({2, 0, 1}));
+    }
+    {
+        const auto attribute = GetTosaAttribute(
+            tfsc::tosa::OperatorEnum::Resize,
+            {tfsc::tosa::Attribute{std::vector<uint32_t>{static_cast<uint32_t>(::tosa::ResizeMode_BILINEAR)},
+                                   tfsc::tosa::DataType::int32_t,
+                                   {1}}});
+        const auto* typed = dynamic_cast<::tosa::TosaResizeAttribute*>(attribute.get());
+        ASSERT_NE(typed, nullptr);
+        EXPECT_EQ(typed->mode(), ::tosa::ResizeMode_BILINEAR);
+    }
+    {
+        const auto attribute = GetTosaAttribute(
+            tfsc::tosa::OperatorEnum::Rescale,
+            {tfsc::tosa::Attribute{{1}, tfsc::tosa::DataType::bool_t, {1}},
+             tfsc::tosa::Attribute{std::vector<uint32_t>{static_cast<uint32_t>(::tosa::RoundingMode_DOUBLE_ROUND)},
+                                   tfsc::tosa::DataType::int32_t,
+                                   {1}},
+             tfsc::tosa::Attribute{{0}, tfsc::tosa::DataType::bool_t, {1}},
+             tfsc::tosa::Attribute{{1}, tfsc::tosa::DataType::bool_t, {1}},
+             tfsc::tosa::Attribute{{0}, tfsc::tosa::DataType::bool_t, {1}}});
+        const auto* typed = dynamic_cast<::tosa::TosaRescaleAttribute*>(attribute.get());
+        ASSERT_NE(typed, nullptr);
+        EXPECT_TRUE(typed->scale32());
+        EXPECT_EQ(typed->rounding_mode(), ::tosa::RoundingMode_DOUBLE_ROUND);
+        EXPECT_FALSE(typed->per_channel());
+        EXPECT_TRUE(typed->input_unsigned());
+        EXPECT_FALSE(typed->output_unsigned());
+    }
+    {
+        const auto attribute = GetTosaAttribute(static_cast<tfsc::tosa::OperatorEnum>(999), {});
+        EXPECT_NE(dynamic_cast<::tosa::TosaNoneAttribute*>(attribute.get()), nullptr);
+    }
+}
+
+TEST(Spirv2TosaTest, TensorNamingAndSerializationOperatorSorting)
+{
+    EXPECT_EQ(GetTosaSerializationTensorName(7, 2, {{7, "named_tensor"}}, "tensor_"), "named_tensor");
+    EXPECT_EQ(GetTosaSerializationTensorName(8, 1, {}, "tensor_"), "tensor_8_1");
+
+    ::tosa::TosaAddAttribute addAttribute;
+    ::tosa::TosaAbsAttribute absAttribute;
+    std::vector<std::unique_ptr<::tosa::TosaSerializationOperator>> operators;
+    operators.push_back(std::make_unique<::tosa::TosaSerializationOperator>(::tosa::Op_ABS,
+                                                                            ::tosa::Attribute_AbsAttribute,
+                                                                            &absAttribute,
+                                                                            std::vector<std::string>{"mid"},
+                                                                            std::vector<std::string>{"out"},
+                                                                            ::tosa::TosaOpLocation{}));
+    operators.push_back(std::make_unique<::tosa::TosaSerializationOperator>(::tosa::Op_CONST,
+                                                                            ::tosa::Attribute_NONE,
+                                                                            nullptr,
+                                                                            std::vector<std::string>{},
+                                                                            std::vector<std::string>{"const0"},
+                                                                            ::tosa::TosaOpLocation{}));
+    operators.push_back(
+        std::make_unique<::tosa::TosaSerializationOperator>(::tosa::Op_ADD,
+                                                            ::tosa::Attribute_AddAttribute,
+                                                            &addAttribute,
+                                                            std::vector<std::string>{"input0", "const0"},
+                                                            std::vector<std::string>{"mid"},
+                                                            ::tosa::TosaOpLocation{}));
+
+    std::vector<std::string> graphInputNames{"input0"};
+    SortTosaSerializationOperators(operators, graphInputNames);
+
+    ASSERT_EQ(operators.size(), 3U);
+    EXPECT_EQ(operators[0]->GetOp(), ::tosa::Op_CONST);
+    EXPECT_EQ(operators[1]->GetOp(), ::tosa::Op_ADD);
+    EXPECT_EQ(operators[2]->GetOp(), ::tosa::Op_ABS);
+}
+
 TEST(Spirv2TosaTest, GetTosaSerializationOperatorBasicTest)
 {
     TosaOperator op{tfsc::tosa::OperatorEnum::Add,
                     {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, TosaInputType::Dynamic, 1, 0},
                      {{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, TosaInputType::Dynamic, 2, 0}},
-                    {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, 3, 0}}};
+                    {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, 3, 0}},
+                    {}};
 
     std::vector<std::unique_ptr<::tosa::TosaSerializationOperator>> operators;
     std::map<std::string, std::unique_ptr<::tosa::TosaSerializationTensor>> tensors;
@@ -471,11 +704,13 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorMultipleTest)
     TosaOperator op1{tfsc::tosa::OperatorEnum::Add,
                      {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, TosaInputType::Dynamic, 1, 0},
                       {{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, TosaInputType::Dynamic, 2, 0}},
-                     {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, 4, 0}}};
+                     {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, 4, 0}},
+                     {}};
     TosaOperator op2{tfsc::tosa::OperatorEnum::Sub,
                      {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, TosaInputType::Dynamic, 2, 0},
                       {{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, TosaInputType::Dynamic, 3, 0}},
-                     {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, 5, 0}}};
+                     {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, 5, 0}},
+                     {}};
     TosaOperator op3{tfsc::tosa::OperatorEnum::Concat,
                      {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, TosaInputType::Dynamic, 4, 0},
                       {{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, TosaInputType::Dynamic, 5, 0}},
@@ -483,7 +718,8 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorMultipleTest)
                      {tfsc::tosa::Attribute{{0}, tfsc::tosa::DataType::int32_t, {1}}}};
     TosaOperator op4{tfsc::tosa::OperatorEnum::Abs,
                      {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, TosaInputType::Dynamic, 5, 0}},
-                     {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, 7, 0}}};
+                     {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, 7, 0}},
+                     {}};
 
     std::vector<std::unique_ptr<::tosa::TosaSerializationOperator>> operators;
     std::map<std::string, std::unique_ptr<::tosa::TosaSerializationTensor>> tensors;
@@ -555,11 +791,13 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorTensorNameTest)
     TosaOperator op1{tfsc::tosa::OperatorEnum::Add,
                      {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, TosaInputType::Dynamic, 1, 0},
                       {{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, TosaInputType::Dynamic, 2, 0}},
-                     {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, 3, 0}}};
+                     {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, 3, 0}},
+                     {}};
     TosaOperator op2{tfsc::tosa::OperatorEnum::Sub,
                      {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, TosaInputType::Dynamic, 3, 0},
                       {{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, TosaInputType::Dynamic, 4, 0}},
-                     {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, 5, 0}}};
+                     {{{tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, 5, 0}},
+                     {}};
 
     std::vector<std::unique_ptr<::tosa::TosaSerializationOperator>> operators;
     std::map<std::string, std::unique_ptr<::tosa::TosaSerializationTensor>> tensors;
@@ -617,7 +855,8 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorConstantTest)
                        TosaInputType::TensorConstant,
                        2,
                        0}},
-                     {{{tfsc::tosa::DataType::uint32_t, {1, 1, 8, 8}}, 3, 0}}};
+                     {{{tfsc::tosa::DataType::uint32_t, {1, 1, 8, 8}}, 3, 0}},
+                     {}};
     TosaOperator op2{tfsc::tosa::OperatorEnum::Conv2d,
                      {{{tfsc::tosa::DataType::uint32_t, {1, 1, 8, 8}}, TosaInputType::Dynamic, 3, 0},
                       {{tfsc::tosa::DataType::uint32_t, {1, 1, 4, 4}}, TosaInputType::GraphConstant, 4, 0, 0},
@@ -694,14 +933,11 @@ TEST(Spirv2TosaTest, GetTosaSerializationHandlerBasicTest)
     tfsc::parsers::TosaSerializationParser parser{handler->GetMainRegion()->GetBlockByName("main")};
     // Checking that the SPIR-V generated is valid
     const auto module2 = parser.GenerateSPIRVModule("main");
-    std::vector<uint32_t> spirv = tfsc::WriteToBinary(module2);
-    EXPECT_NE(testutils::DisassembleSPIRV(spirv, true), "");
-    std::vector<uint32_t> spirv2 = tfsc::WriteToBinary(module);
-    const auto text1 = testutils::DisassembleSPIRV(spirv2, false);
-    const auto actualBinary = tfsc::WriteToBinary(testutils::LoadSPIRVDisassembly(text1));
-    const auto text2 = testutils::DisassembleSPIRV(actualBinary, false);
-    const auto expectedBinary = tfsc::WriteToBinary(testutils::LoadSPIRVDisassembly(text2));
-    EXPECT_EQ(actualBinary, expectedBinary);
+    const auto binarySpirv = tfsc::WriteToBinary(module2);
+    EXPECT_NE(testutils::DisassembleSPIRV(binarySpirv, true), "");
+    // Checking that the modules are equal
+    const auto diff = testutils::CompareModules(module, module2);
+    EXPECT_TRUE(diff.empty());
 }
 
 TEST(Spirv2TosaTest, GetTosaSerializationHandlerTensorNameTest)
@@ -759,22 +995,58 @@ TEST(Spirv2TosaTest, GetTosaSerializationHandlerTensorNameTest)
 
     // Verifying the correctness of the generated handler using the parser and comparator
     tfsc::parsers::TosaSerializationParser parser{handler->GetMainRegion()->GetBlockByName("main")};
-
     // Checking that the SPIR-V generated is valid
     const auto module2 = parser.GenerateSPIRVModule("main");
     const auto spirv = tfsc::WriteToBinary(module2);
 
-    const auto text1 = testutils::DisassembleSPIRV(spirv, false);
-
 #ifndef _WIN32
-    const auto text2        = spirvmodels::GetTosaSerializationHandlerTensorNameTestGolden;
-    const auto actualText   = tfsc::WriteToBinary(testutils::LoadSPIRVDisassembly(text1));
-    const auto expectedText = tfsc::WriteToBinary(testutils::LoadSPIRVDisassembly(text2));
-    EXPECT_EQ(actualText, expectedText);
+    const auto binarySpirv = tfsc::WriteToBinary(module2);
+    EXPECT_NE(testutils::DisassembleSPIRV(binarySpirv, true), "");
+    // Checking that the modules are equal
+    const auto diff = testutils::CompareModules(module, module2, {testutils::ModelView::module});
+    std::cout << diff;
+    EXPECT_TRUE(diff.empty());
 #else
+    const auto text1 = testutils::DisassembleSPIRV(spirv, false);
     EXPECT_FALSE(text1.empty());
 #endif
+}
 
+TEST(Spirv2TosaTest, GraphOpsAndOutputsPreserveTopologicalAndSlotOrder)
+{
+    auto module = tfsc::CreateModule(tfsc::TOSAVersion::v1_0);
+    tfsc::tosa::Graph graph{module};
+
+    const auto& inputReal = graph.AddInput({tfsc::tosa::DataType::float32_t, {2, 2, 2}}, 0);
+    const auto& inputImag = graph.AddInput({tfsc::tosa::DataType::float32_t, {2, 2, 2}}, 1);
+    const auto& fftOutputs = graph.AddFft2dOperator(inputReal,
+                                                    inputImag,
+                                                    tfsc::tosa::Attribute{{0}, tfsc::tosa::DataType::bool_t, {1}},
+                                                    tfsc::tosa::Attribute{{1}, tfsc::tosa::DataType::bool_t, {1}},
+                                                    tfsc::tosa::Tensor{tfsc::tosa::DataType::float32_t, {2, 2, 2}},
+                                                    tfsc::tosa::Tensor{tfsc::tosa::DataType::float32_t, {2, 2, 2}});
+    graph.AddOutput(fftOutputs[1], 1);
+    graph.AddOutput(fftOutputs[0], 0);
+    graph.FinalizeGraph();
+
+    const auto ops = Spirv2graphOps(module);
+    ASSERT_EQ(ops.size(), 1U);
+    EXPECT_EQ(ops[0].op, tfsc::tosa::OperatorEnum::Fft2d);
+    ASSERT_EQ(ops[0].outputs.size(), 2U);
+    EXPECT_EQ(ops[0].outputs[0].id, ops[0].outputs[1].id);
+    EXPECT_EQ(ops[0].outputs[0].idx, 0);
+    EXPECT_EQ(ops[0].outputs[1].idx, 1);
+
+    const uint32_t fftOpId = ops[0].outputs[0].id;
+    const std::vector<uint32_t> expectedOutputIds{fftOpId, fftOpId};
+    EXPECT_EQ(GetGraphOutputResIds(module), expectedOutputIds);
+
+    const auto handler = GetTosaSerializationHandler(module);
+    auto* block = handler->GetMainRegion()->GetBlockByName("main");
+    ASSERT_NE(block, nullptr);
+    EXPECT_TRUE(CompareVectors(block->GetOutputs(),
+                               {GetTosaSerializationTensorName(fftOpId, 0, {}, "tensor_"),
+                                GetTosaSerializationTensorName(fftOpId, 1, {}, "tensor_")}));
 }
 
 TEST(Spirv2TosaTest, GetOperatorNameTest)

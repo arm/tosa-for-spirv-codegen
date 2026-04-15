@@ -1,12 +1,13 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
 #include <AssemblyUtils.hpp>
+#include <ModuleComparator.hpp>
+#include <TosaForSpirvCodegen.hpp>
 #include <TosaSerializationParser.hpp>
 #include <VgfWriter.hpp>
-#include <TosaForSpirvCodegen.hpp>
 
 #include <gtest/gtest.h>
 #include <spirvmodels/Conv2d.hpp>
@@ -22,13 +23,11 @@ using namespace tosa;
 std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleMaxpool2dModel()
 {
     // Create Attribute
-    DType dType = DType::DType_INT8;
     std::vector<int32_t> kernel = {2, 2};
     std::vector<int32_t> stride = {2, 2};
     std::vector<int32_t> pad = {1, 1, 1, 1};
     int32_t nan_mode = 1;
     TosaMaxPool2dAttribute attribute(kernel, stride, pad, static_cast<NanPropagationMode>(nan_mode));
-
     // Create Tensors
     std::vector<std::unique_ptr<TosaSerializationTensor>> tensors;
     std::vector<std::unique_ptr<TosaSerializationOperator>> ops;
@@ -61,7 +60,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleMaxpool2dModel()
                                                                std::vector<std::unique_ptr<TosaSerializationShape>>{},
                                                                std::vector<std::string>{inputName},
                                                                std::vector<std::string>{outputName});
-    return std::move(block);
+    return block;
 }
 
 // CONV 2D
@@ -71,7 +70,6 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleConv2dModel()
     std::vector<int32_t> pad = {1, 1, 1, 1};
     std::vector<int32_t> dilation = {1, 1};
     std::vector<int32_t> stride = {2, 2};
-    int32_t acc_type = 1;
     bool local_bound = true;
     TosaConv2dAttribute attribute(pad, stride, dilation, local_bound, DType_INT32);
 
@@ -176,7 +174,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleConv2dModel()
                                                                std::vector<std::string>{inputName},
                                                                std::vector<std::string>{outputName});
 
-    return std::move(block);
+    return block;
 }
 
 // Rescale
@@ -195,7 +193,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleRescaleModel()
     bool output_unsigned = true;
     // Create Attribute
     TosaRescaleAttribute attribute(scale32,
-                                   static_cast<const RoundingMode>(rounding_mode),
+                                   static_cast<RoundingMode>(rounding_mode),
                                    per_channel,
                                    input_unsigned,
                                    output_unsigned);
@@ -294,7 +292,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleRescaleModel()
                                                                std::vector<std::string>{inputName},
                                                                std::vector<std::string>{outputName});
 
-    return std::move(block);
+    return block;
 }
 
 TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorTestExampleTosaFile)
@@ -336,11 +334,11 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorTestExampleTosaFile)
     // Create SPIRV
     const auto module1 = parser.GenerateSPIRVModule("main");
 
-
     std::vector<uint32_t> spirv = tfsc::WriteToBinary(module1);
     std::string outputStr(testutils::DisassembleSPIRV(spirv, true));
-
-    EXPECT_EQ(outputStr, spirvmodels::SimpleMaxpool2dGenerator);
+    // Check expected spirv and actual spirv
+    const auto diff = testutils::CompareModules(module1, spirvmodels::SimpleMaxpool2dGenerator);
+    EXPECT_TRUE(diff.empty());
 }
 
 TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorTestExampleJsonFile)
@@ -386,7 +384,8 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorTestExampleJsonFile)
                 {"name":"TosaOutput_0","shape":[1,8,8,16],"type":"INT8","data":[],"variable":false,"is_unranked":false,"variable_name":""}],
               "inputs":["TosaInput_0"],"outputs":["TosaOutput_0"],"shapes":[] }]}]
         }
-    )json").dump();
+    )json")
+                                   .dump();
 
     EXPECT_EQ(companion.dump(), expectedJson);
 }
@@ -414,10 +413,10 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteVgfFile)
     auto constants = parser.GetExternalConstants();
 
     tfsc::vgfwriter::WriteVGF(module,
-                                    tfsc::parsers::ConvertConstantDataToVoid(std::move(constants)),
-                                    modelName,
-                                    vgfDir,
-                                    vgfName);
+                              tfsc::parsers::ConvertConstantDataToVoid(std::move(constants)),
+                              modelName,
+                              vgfDir,
+                              vgfName);
 
     // Open vgf archive
     if (!fileExists(vgfName.c_str()))
@@ -525,9 +524,9 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteVgfFile)
 
     // Open spv file
     std::vector<uint32_t> spvData;
-    mlsdk::vgf_dump::getSpirv(vgfName,
-                              0,
-                              [&spvData](const uint32_t* data, size_t size) { spvData.assign(data, data + size); });
+    mlsdk::vgf_dump::getSpirv(vgfName, 0, [&spvData](const uint32_t* data, size_t size) {
+        spvData.assign(data, data + size);
+    });
 
     if (spvData.empty())
     {
@@ -536,8 +535,10 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteVgfFile)
 
     // Disassemble the Spir-V and validate
     const std::string outputStr(testutils::DisassembleSPIRV(spvData, true));
-    EXPECT_EQ(outputStr, spirvmodels::SimpleMaxpool2d);
 
+    // Check as expected
+    const auto diff = testutils::CompareModules(module, spirvmodels::SimpleMaxpool2d);
+    EXPECT_TRUE(diff.empty());
     // Delete the .vgf
     if (std::remove(vgfName.c_str()) != 0)
     {
@@ -563,10 +564,10 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFiles)
     auto constants = parser.GetExternalConstants();
 
     tfsc::vgfwriter::WriteVGF(module,
-                                    tfsc::parsers::ConvertConstantDataToVoid(std::move(constants)),
-                                    modelName,
-                                    ".",
-                                    vgfName);
+                              tfsc::parsers::ConvertConstantDataToVoid(std::move(constants)),
+                              modelName,
+                              ".",
+                              vgfName);
 
     // Open vgf archive
     if (!fileExists(vgfName.c_str()))
@@ -701,9 +702,9 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFiles)
 
     // Open spv file
     std::vector<uint32_t> spvData;
-    mlsdk::vgf_dump::getSpirv(vgfName,
-                              0,
-                              [&spvData](const uint32_t* data, size_t size) { spvData.assign(data, data + size); });
+    mlsdk::vgf_dump::getSpirv(vgfName, 0, [&spvData](const uint32_t* data, size_t size) {
+        spvData.assign(data, data + size);
+    });
 
     if (spvData.empty())
     {
@@ -714,21 +715,20 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFiles)
     const std::string outputStr(testutils::DisassembleSPIRV(spvData, true));
     const auto module0 = testutils::LoadSPIRVDisassembly(outputStr);
     const auto module1 = testutils::LoadSPIRVDisassembly(spirvmodels::SimpleConv2d);
-    EXPECT_EQ(module1, module0);
+    // Check as expected
+    const auto diff = testutils::CompareModules(module1, module0);
 
     std::vector<uint8_t> weightData;
-    mlsdk::vgf_dump::getConstant(vgfName,
-                                 0,
-                                 [&weightData](const uint8_t* data, size_t size)
-                                 { weightData.assign(data, data + size); });
+    mlsdk::vgf_dump::getConstant(vgfName, 0, [&weightData](const uint8_t* data, size_t size) {
+        weightData.assign(data, data + size);
+    });
     const std::vector<int8_t> expectedWeightData{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18};
-    EXPECT_EQ(std::equal(weightData.begin(), weightData.begin() + weightData.size(), expectedWeightData.begin()), 1);
+    EXPECT_EQ(std::equal(weightData.begin(), weightData.end(), expectedWeightData.begin()), 1);
 
     std::vector<uint8_t> biasDataVector;
-    mlsdk::vgf_dump::getConstant(vgfName,
-                                 1,
-                                 [&biasDataVector](const uint8_t* data, size_t size)
-                                 { biasDataVector.assign(data, data + size); });
+    mlsdk::vgf_dump::getConstant(vgfName, 1, [&biasDataVector](const uint8_t* data, size_t size) {
+        biasDataVector.assign(data, data + size);
+    });
     uint8_t biasData = biasDataVector[0];
     // Bias was added as int32 to cast it as such
     auto castBiasData = static_cast<int32_t>(biasData);
@@ -762,10 +762,10 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFilesRescale)
     auto constants = parser.GetExternalConstants();
 
     tfsc::vgfwriter::WriteVGF(module,
-                                    tfsc::parsers::ConvertConstantDataToVoid(std::move(constants)),
-                                    modelName,
-                                    ".",
-                                    vgfName);
+                              tfsc::parsers::ConvertConstantDataToVoid(std::move(constants)),
+                              modelName,
+                              ".",
+                              vgfName);
 
     // Open vgf archive
     if (!fileExists(vgfName.c_str()))
@@ -899,27 +899,25 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFilesRescale)
 
     // Open spv file
     std::vector<uint32_t> spvData;
-    mlsdk::vgf_dump::getSpirv(vgfName,
-                              0,
-                              [&spvData](const uint32_t* data, size_t size) { spvData.assign(data, data + size); });
+    mlsdk::vgf_dump::getSpirv(vgfName, 0, [&spvData](const uint32_t* data, size_t size) {
+        spvData.assign(data, data + size);
+    });
 
     if (spvData.empty())
     {
         FAIL() << "GeneratorWriteVgfFile: Invalid Spirv.";
     }
 
-    // Disassemble the Spir-V and validate
-    const std::string outputStr(testutils::DisassembleSPIRV(spvData, true));
-
     // Check as expected
-    EXPECT_EQ(spirvmodels::simpleRescale, outputStr);
+    const auto diff = testutils::CompareModules(module, spirvmodels::simpleRescale);
+    EXPECT_TRUE(diff.empty()) << diff;
     const std::vector<int32_t> expectedMultData{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18};
     const std::vector<int8_t> expectedShiftData{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18};
 
     std::vector<uint8_t> multData;
-    mlsdk::vgf_dump::getConstant(vgfName,
-                                 0,
-                                 [&multData](const uint8_t* data, size_t size) { multData.assign(data, data + size); });
+    mlsdk::vgf_dump::getConstant(vgfName, 0, [&multData](const uint8_t* data, size_t size) {
+        multData.assign(data, data + size);
+    });
 
     // Ensure vect is multiple of 4
     EXPECT_EQ(multData.size() % 4, 0);
@@ -933,17 +931,14 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFilesRescale)
                         (static_cast<int32_t>(multData[i + 3]) << 0); // LSB
         resultMultVect.push_back(value);
     }
-    EXPECT_EQ(
-        std::equal(resultMultVect.begin(), resultMultVect.begin() + resultMultVect.size(), expectedMultData.begin()),
-        1);
+    EXPECT_EQ(std::equal(resultMultVect.begin(), resultMultVect.end(), expectedMultData.begin()), 1);
 
     std::vector<uint8_t> shiftData;
-    mlsdk::vgf_dump::getConstant(vgfName,
-                                 1,
-                                 [&shiftData](const uint8_t* data, size_t size)
-                                 { shiftData.assign(data, data + size); });
+    mlsdk::vgf_dump::getConstant(vgfName, 1, [&shiftData](const uint8_t* data, size_t size) {
+        shiftData.assign(data, data + size);
+    });
 
-    EXPECT_EQ(std::equal(shiftData.begin(), shiftData.begin() + shiftData.size(), expectedShiftData.begin()), 1);
+    EXPECT_EQ(std::equal(shiftData.begin(), shiftData.end(), expectedShiftData.begin()), 1);
 
     // Delete the .vgf
     if (std::remove(vgfName.c_str()) != 0)

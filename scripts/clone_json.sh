@@ -13,8 +13,8 @@ JSON_DIR=$EXTERNAL_DIR/json
 
 rm -rf $JSON_DIR
 
-# Pinned SHA for main-with-ARM-patches branch
-JSON_REVISION="tags/v3.11.3"
+# Pinned SHA of nlohmann/json v3.11.3
+JSON_REVISION="9cca280a4d0ccf0c08f47a99aa71d1b0e52f8d03"
 
 echo "+++ Cloning JSON"
 mkdir -p $JSON_DIR

@@ -1,5 +1,5 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -30,12 +30,18 @@ namespace tosaregen
 
 /// Generates an std::vector of C/C++ strings describing all operators found in the given Module instance, using
 /// parameters that the TosaOperator structure consists of
-std::vector<std::string> Spirv2tosa(const std::shared_ptr<tfsc::spirv::Module>& module,
-                                    OperatorComparator filter);
+std::vector<std::string> Spirv2tosa(const std::shared_ptr<tfsc::spirv::Module>& module, OperatorComparator filter);
 
 /// Generates an std::vector of TosaOperator instances describing all operators found in the given Module instance
 std::vector<TosaOperator> Spirv2operators(const std::shared_ptr<tfsc::spirv::Module>& module,
                                           OperatorComparator filter);
+
+/// Like Spirv2operators but returns ALL OpExtInst instructions in ResId (topological) order without
+/// any deduplication. Preserves full graph connectivity via TosaInput/TosaOutput ResId fields.
+std::vector<TosaOperator> Spirv2graphOps(const std::shared_ptr<tfsc::spirv::Module>& module);
+
+/// Returns the ResId numbers of the graph output tensors (feeding OpGraphSetOutputARM), in output-slot order.
+std::vector<uint32_t> GetGraphOutputResIds(const std::shared_ptr<tfsc::spirv::Module>& module);
 
 /// Returns the actual ResId number from a tfsc::tosa::ResId instance (masked spirv::Instruction pointer)
 inline uint32_t GetResIdNumber(const tfsc::tosa::ResId& resId)

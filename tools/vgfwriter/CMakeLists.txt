@@ -47,7 +47,7 @@ if(VGF_ENCODER_LIBRARY_PATH)
     get_filename_component(VGF_ENCODER_LIBRARY_NAME "${VGF_ENCODER_LIBRARY_PATH}" NAME)
     install(FILES ${VGF_ENCODER_LIBRARY_PATH}
             DESTINATION ${CMAKE_INSTALL_LIBDIR})
-    target_link_libraries(vgfWriter PRIVATE
+    target_link_libraries(vgfWriter INTERFACE
             $<BUILD_INTERFACE:${VGF_ENCODER_LIBRARY_PATH}>
             $<INSTALL_INTERFACE:$<INSTALL_PREFIX>/${CMAKE_INSTALL_LIBDIR}/${VGF_ENCODER_LIBRARY_NAME}>)
 else ()

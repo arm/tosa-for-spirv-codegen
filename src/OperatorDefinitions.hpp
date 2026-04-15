@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -32,8 +32,6 @@ enum class Category
     TensorList,
     // Tensor representing a tosa graph
     TosaGraph,
-
-    GraphConstant,
 };
 
 // MetaData, tensor used to describe the shape of another tensor
@@ -60,6 +58,5 @@ struct OperatorDefinition
 
 TOSAInstructions GetTOSAInstructions(OperatorEnum operatorType);
 OperatorDefinition GetOperatorDefinition(OperatorEnum op);
-std::string GetOperatorName(const OperatorEnum op);
 
 } // namespace tfsc::tosa

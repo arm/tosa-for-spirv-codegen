@@ -1,13 +1,16 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
 #include <Graph.hpp>
+#include <InstructionPlacement.hpp>
 #include <OperatorDefinitions.hpp>
 #include <SPIRVDefinitions.hpp>
+#include <TosaForSpirvCodegen.hpp>
 
 #include <algorithm>
+#include <string>
 
 namespace tfsc::tosa
 {
@@ -24,59 +27,109 @@ Graph::Graph(std::shared_ptr<Module> module, std::string name)
 
 ResId Graph::AddInput(const Tensor& input, const unsigned int bindingId)
 {
-    const auto inputId = CreateConstant(m_Inputs.size(), DataType::uint32_t, *m_Module);
+    if (m_Finalized)
+    {
+        return m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::InternalError),
+                                      "AddInput: graph already finalized");
+    }
+
+    const auto inputId = CreateConstant(static_cast<uint32_t>(m_Inputs.size()), DataType::uint32_t, *m_Module);
 
     auto tensor = CreateTensor(input, *m_Module);
-    auto uniformConstantPtr =
-        m_Module->EmplaceInstruction(OpTypePointer, {RESID, Operand{StorageClassUniformConstant}, tensor});
+    auto uniformConstantPtr = m_Module->EmplaceInstruction(
+        Op::OpTypePointer,
+        {RESID, Operand{static_cast<uint32_t>(StorageClass::StorageClassUniformConstant)}, tensor});
 
-    const auto opVariable =
-        m_Module->EmplaceInstructionNonUnique(OpVariable,
-                                              {uniformConstantPtr, RESID, Operand{StorageClassUniformConstant}});
+    const auto opVariable = m_Module->EmplaceInstructionNonUnique(
+        Op::OpVariable,
+        {uniformConstantPtr, RESID, Operand{static_cast<uint32_t>(StorageClass::StorageClassUniformConstant)}});
 
-    m_Module->EmplaceInstruction(OpDecorate, {opVariable, Operand{DecorationDescriptorSet}, Operand{0u}});
-    m_Module->EmplaceInstruction(OpDecorate, {opVariable, Operand{DecorationBinding}, Operand{bindingId}});
+    m_Module->EmplaceInstruction(
+        Op::OpDecorate,
+        {opVariable, Operand{static_cast<uint32_t>(Decoration::DecorationDescriptorSet)}, Operand{0u}});
+    m_Module->EmplaceInstruction(
+        Op::OpDecorate,
+        {opVariable, Operand{static_cast<uint32_t>(Decoration::DecorationBinding)}, Operand{bindingId}});
 
     m_Inputs.emplace_back(opVariable.m_InstructionPtr);
-    return m_Module->EmplaceInstruction(OpGraphInputARM, {tensor, RESID, inputId}).m_InstructionPtr;
+    return m_Module->EmplaceInstruction(Op::OpGraphInputARM, {tensor, RESID, inputId}).m_InstructionPtr;
 }
 
 void Graph::AddOutput(const ResId outputTensor, const unsigned int bindingId)
 {
+    if (m_Finalized)
+    {
+        m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::InternalError), "AddOutput: graph already finalized");
+        return;
+    }
+    if (outputTensor == nullptr)
+    {
+        m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::InvalidTensor), "AddOutput: outputTensor is null");
+        return;
+    }
+    if (IsError(outputTensor))
+    {
+        // Error already recorded in the module — nothing more to do.
+        return;
+    }
+
     std::vector<Operand> outputsWithIds;
     const auto tensor = outputTensor->m_Operands[0];
-    const auto outputIdOperand = CreateConstant(m_Outputs.size(), DataType::int32_t, *m_Module);
+    const auto outputIdOperand = CreateConstant(static_cast<uint32_t>(m_Outputs.size()), DataType::int32_t, *m_Module);
 
-    m_Module->EmplaceInstruction(OpGraphSetOutputARM, {Operand{outputTensor}, outputIdOperand});
-    auto uniformConstantPtr =
-        m_Module->EmplaceInstruction(OpTypePointer, {RESID, Operand{StorageClassUniformConstant}, tensor});
+    m_Module->EmplaceInstruction(Op::OpGraphSetOutputARM, {Operand{outputTensor}, outputIdOperand});
+    auto uniformConstantPtr = m_Module->EmplaceInstruction(
+        Op::OpTypePointer,
+        {RESID, Operand{static_cast<uint32_t>(StorageClass::StorageClassUniformConstant)}, tensor});
 
-    const auto opVariable =
-        m_Module->EmplaceInstructionNonUnique(OpVariable,
-                                              {uniformConstantPtr, RESID, Operand{StorageClassUniformConstant}});
+    const auto opVariable = m_Module->EmplaceInstructionNonUnique(
+        Op::OpVariable,
+        {uniformConstantPtr, RESID, Operand{static_cast<uint32_t>(StorageClass::StorageClassUniformConstant)}});
 
-    m_Module->EmplaceInstruction(OpDecorate, {opVariable, Operand{DecorationDescriptorSet}, Operand{0u}});
-    m_Module->EmplaceInstruction(OpDecorate, {opVariable, Operand{DecorationBinding}, Operand{bindingId}});
+    m_Module->EmplaceInstruction(
+        Op::OpDecorate,
+        {opVariable, Operand{static_cast<uint32_t>(Decoration::DecorationDescriptorSet)}, Operand{0u}});
+    m_Module->EmplaceInstruction(
+        Op::OpDecorate,
+        {opVariable, Operand{static_cast<uint32_t>(Decoration::DecorationBinding)}, Operand{bindingId}});
 
     m_Outputs.emplace_back(opVariable.m_InstructionPtr);
 }
 
 ResId Graph::AddGraphConstant(const Tensor& tensor)
 {
+    if (m_Finalized)
+    {
+        return m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::InternalError),
+                                      "AddGraphConstant: graph already finalized");
+    }
+
     const auto tensorOperand = CreateTensor(tensor, *m_Module);
-    return m_Module->EmplaceInstruction(OpGraphConstantARM, {tensorOperand, RESID, Operand{m_GraphConstantId++}})
+    return m_Module->EmplaceInstruction(Op::OpGraphConstantARM, {tensorOperand, RESID, Operand{m_GraphConstantId++}})
         .m_InstructionPtr;
 }
 
 ResId Graph::AddExternalGraphConstant(const Tensor& tensor)
 {
+    if (m_Finalized)
+    {
+        return m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::InternalError),
+                                      "AddExternalGraphConstant: graph already finalized");
+    }
+
     const auto tensorOperand = CreateTensor(tensor, *m_Module);
-    return m_Module->EmplaceInstruction(OpGraphConstantARM, {tensorOperand, RESID, Operand{m_GraphConstantId++}})
+    return m_Module->EmplaceInstruction(Op::OpGraphConstantARM, {tensorOperand, RESID, Operand{m_GraphConstantId++}})
         .m_InstructionPtr;
 }
 
 ResId Graph::AddTensorConstant(const Attribute& attribute)
 {
+    if (m_Finalized)
+    {
+        return m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::InternalError),
+                                      "AddTensorConstant: graph already finalized");
+    }
+
     return CreateAttribute(attribute, *m_Module).m_InstructionPtr;
 }
 
@@ -91,6 +144,49 @@ std::vector<ResId> Graph::AddOperator(const OperatorEnum operatorType,
                                       const std::vector<Tensor>& outputs,
                                       const std::vector<Attribute>& attributes) const
 {
+    if (m_Finalized)
+    {
+        return {m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::InternalError),
+                                       "AddOperator: graph already finalized")};
+    }
+
+    // --- Propagate incoming errors ---
+    for (const auto& input : inputs)
+    {
+        if (input == nullptr)
+        {
+            return {m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::InvalidTensor),
+                                           "AddOperator: null input ResId")};
+        }
+        if (IsError(input))
+        {
+            // Propagate: the caller already has an error; don't build more instructions.
+            return {input};
+        }
+    }
+
+    // --- Validate output count ---
+    if (outputs.empty() || outputs.size() > 2)
+    {
+        return {m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::InvalidTensor),
+                                       "AddOperator: expected 1 or 2 outputs, got " + std::to_string(outputs.size()))};
+    }
+
+    // --- Validate counts against the operator schema ---
+    const auto definition = GetOperatorDefinition(operatorType);
+    if (definition.m_InputSize != 0 && inputs.size() < definition.m_InputSize)
+    {
+        return {m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::InvalidTensor),
+                                       "AddOperator: expected at least " + std::to_string(definition.m_InputSize) +
+                                           " inputs, got " + std::to_string(inputs.size()))};
+    }
+    if (definition.m_AttributeSize != attributes.size())
+    {
+        return {m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::MissingAttribute),
+                                       "AddOperator: expected " + std::to_string(definition.m_AttributeSize) +
+                                           " attributes, got " + std::to_string(attributes.size()))};
+    }
+
     std::vector<Operand> operands;
     operands.reserve(inputs.size() + outputs.size() + attributes.size() + 3);
 
@@ -103,7 +199,7 @@ std::vector<ResId> Graph::AddOperator(const OperatorEnum operatorType,
         outputTensorTypeOpVec.emplace_back(CreateTensor(outputs[0], *m_Module));
         outputTensorTypeOpVec.emplace_back(CreateTensor(outputs[1], *m_Module));
 
-        const auto outputTypeStructOp = m_Module->EmplaceInstruction(OpTypeStruct, outputTensorTypeOpVec);
+        const auto outputTypeStructOp = m_Module->EmplaceInstruction(Op::OpTypeStruct, outputTensorTypeOpVec);
         operands.push_back(outputTypeStructOp);
     }
     else
@@ -112,7 +208,7 @@ std::vector<ResId> Graph::AddOperator(const OperatorEnum operatorType,
     }
 
     operands.emplace_back(RESID);
-    const auto tosaVersion = Operand{&(*m_Module->GetInstructionsOfType(OpExtInstImport).first)};
+    const auto tosaVersion = Operand{&(*m_Module->GetInstructionsOfType(Op::OpExtInstImport).first)};
     operands.push_back(tosaVersion);
     const Operand operatorOperand(GetTOSAInstructions(operatorType));
     operands.push_back(operatorOperand);
@@ -122,14 +218,7 @@ std::vector<ResId> Graph::AddOperator(const OperatorEnum operatorType,
     {
         if (expectedIt->m_Metadata == Metadata::Shape)
         {
-            if (expectedIt->m_Category == Category::GraphConstant)
-            {
-                postOperands.emplace_back(attribute.GetResId());
-            }
-            else
-            {
-                postOperands.push_back(CreateAttribute(attribute, *m_Module));
-            }
+            postOperands.push_back(CreateAttribute(attribute, *m_Module));
             expectedIt++;
             continue;
         }
@@ -145,10 +234,6 @@ std::vector<ResId> Graph::AddOperator(const OperatorEnum operatorType,
             {
                 operands.push_back(CreateConstant(attribute.GetData()[0], dataType, *m_Module));
             }
-        }
-        else if (expectedIt->m_Category == Category::GraphConstant)
-        {
-            operands.emplace_back(attribute.GetResId());
         }
         else
         {
@@ -172,16 +257,16 @@ std::vector<ResId> Graph::AddOperator(const OperatorEnum operatorType,
     }
     else
     {
-        operatorResId = m_Module->EmplaceInstruction(OpExtInst, {operands});
+        operatorResId = m_Module->EmplaceInstruction(Op::OpExtInst, {operands});
     }
 
     if (outputs.size() == 2)
     {
         auto output0CompositeExtractInst0 =
-            m_Module->EmplaceInstruction(OpCompositeExtract,
+            m_Module->EmplaceInstruction(Op::OpCompositeExtract,
                                          {outputTensorTypeOpVec[1], RESID, operatorResId, Operand{0u}});
         auto output0CompositeExtractInst1 =
-            m_Module->EmplaceInstruction(OpCompositeExtract,
+            m_Module->EmplaceInstruction(Op::OpCompositeExtract,
                                          {outputTensorTypeOpVec[2], RESID, operatorResId, Operand{1u}});
 
         return {output0CompositeExtractInst0.m_InstructionPtr, output0CompositeExtractInst1.m_InstructionPtr};
@@ -192,6 +277,11 @@ std::vector<ResId> Graph::AddOperator(const OperatorEnum operatorType,
 
 void Graph::FinalizeGraph()
 {
+    if (m_Finalized)
+    {
+        return; // Already finalized — nothing to do.
+    }
+
     const auto IOSize = m_Inputs.size() + m_Outputs.size();
 
     std::vector<Operand> graphTypeOperands(2 + IOSize);
@@ -215,16 +305,16 @@ void Graph::FinalizeGraph()
 
     graphTypeOperands[0] = RESID;
     graphTypeOperands[1] = Operand{static_cast<uint32_t>(m_Inputs.size())};
-    auto graphTypeInstruction = m_Module->EmplaceInstruction(OpTypeGraphARM, graphTypeOperands);
-    const auto graphArm = m_Module->EmplaceInstruction(OpGraphARM, {graphTypeInstruction, RESID});
+    auto graphTypeInstruction = m_Module->EmplaceInstruction(Op::OpTypeGraphARM, graphTypeOperands);
+    const auto graphArm = m_Module->EmplaceInstruction(Op::OpGraphARM, {graphTypeInstruction, RESID});
 
     entryPointOperands[0] = graphArm;
     entryPointOperands[1] = Operand{m_Name};
 
-    m_Module->EmplaceInstruction(OpGraphEntryPointARM, entryPointOperands);
-    m_Module->EmplaceInstruction(OpGraphEndARM, {});
-    // Graph is complete no more instructions should be added.
-    m_Module.reset();
+    m_Module->EmplaceInstruction(Op::OpGraphEntryPointARM, entryPointOperands);
+    m_Module->EmplaceInstruction(Op::OpGraphEndARM, {});
+    // Graph is complete — no more instructions should be added.
+    m_Finalized = true;
 }
 
 /// Function made to handle Concats with > 255 Operands which is the limit.
@@ -240,7 +330,7 @@ static Operand ChainConcat(Module& spirvModule,
     const Operand& concatAxis = operands[4];
 
     // Store final output shape
-    uint16_t outputAxisShape = shape.back();
+    uint16_t outputAxisShape = static_cast<uint16_t>(shape.back());
 
     std::vector<Operand> concatInputs(operands.begin() + 4, operands.end());
     auto it = concatInputs.begin();
@@ -255,7 +345,7 @@ static Operand ChainConcat(Module& spirvModule,
     {
         // First iteration needs a size of 2 more for the previous concat + concatAxis
         // If this is the first iteration value will be 251 otherwise 249.
-        unsigned int allowed = (maxOperands - 1) + isFirst * 2;
+        unsigned int allowed = static_cast<unsigned int>(maxOperands - 1) + static_cast<unsigned int>(isFirst) * 2u;
         unsigned int count = std::min(allowed, static_cast<unsigned int>(end - it));
 
         shape.back() += count * (1 - isFirst);
@@ -273,7 +363,7 @@ static Operand ChainConcat(Module& spirvModule,
         chunk.insert(chunk.end(), it, it + count);
         it += count;
 
-        previousConcat = spirvModule.EmplaceInstruction(OpExtInst, chunk);
+        previousConcat = spirvModule.EmplaceInstruction(Op::OpExtInst, chunk);
         isFirst = 0;
     }
     return previousConcat;

@@ -1,8 +1,9 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
+#include <InstructionOrderingPolicy.hpp>
 #include <Module.hpp>
 #include <gtest/gtest.h>
 
@@ -12,12 +13,12 @@ namespace tfsc::spirv
 TEST(TOSA_FOR_SPIRV_CODEGEN, Instruction)
 {
     // Test that we can create an Instruction object and test its methods.
-    Operand operand1(spv::Capability::CapabilityVulkanMemoryModel);
-    Operand operand2(spv::Capability::CapabilityShader);
+    Operand operand1(static_cast<uint32_t>(spv::Capability::CapabilityVulkanMemoryModel));
+    Operand operand2(static_cast<uint32_t>(spv::Capability::CapabilityShader));
     std::vector<Operand> operands{operand1, operand2};
 
     Instruction instruction1(spv::Op::OpCapability, operands);
-    EXPECT_EQ(instruction1.GetOpCode(), 17);
+    EXPECT_EQ(instruction1.GetOpCode(), spv::Op::OpCapability);
     EXPECT_EQ(instruction1.m_Operands.size(), 2);
     EXPECT_EQ(instruction1.m_WordCount, 3);
 }
@@ -25,9 +26,9 @@ TEST(TOSA_FOR_SPIRV_CODEGEN, Instruction)
 // Test Instruction Constructor
 TEST(InstructionTests, Constructor)
 {
-    Instruction instruction{spv::OpTypeInt, {Operand{1}, Operand{"Test"}}};
+    Instruction instruction{spv::Op::OpTypeInt, {Operand{1}, Operand{"Test"}}};
 
-    EXPECT_EQ(instruction.GetOpCode(), spv::OpTypeInt);
+    EXPECT_EQ(instruction.GetOpCode(), spv::Op::OpTypeInt);
     EXPECT_EQ(instruction.m_Operands.size(), 2);
     EXPECT_EQ(instruction.m_WordCount, 1 + Operand(1).WordSize() + Operand("Test").WordSize());
 }
@@ -35,70 +36,70 @@ TEST(InstructionTests, Constructor)
 // Test Comparator - Different Opcodes
 TEST(InstructionTests, CompareDifferentOpcodes)
 {
-    Instruction inst1{spv::OpTypeInt, {Operand{0u}}};
-    Instruction inst2{spv::OpTypeFloat, {Operand{0u}}};
+    Instruction inst1{spv::Op::OpTypeInt, {Operand{0u}}};
+    Instruction inst2{spv::Op::OpTypeFloat, {Operand{0u}}};
 
-    InstructionComparator comparator;
-    EXPECT_TRUE(comparator(inst1, inst2));
-    EXPECT_FALSE(comparator(inst2, inst1));
+    DefaultInstructionOrderingPolicy orderingPolicy;
+    EXPECT_TRUE(orderingPolicy(inst1, inst2));
+    EXPECT_FALSE(orderingPolicy(inst2, inst1));
 }
 
-// Test InstructionComparator - Same Opcode, Different Operand Sizes
+// Test ordering policy - same opcode, different operand sizes
 TEST(InstructionTests, CompareDifferentOperandSizes)
 {
-    Instruction inst1{spv::OpTypeInt, {Operand{1}}};
-    Instruction inst2{spv::OpTypeInt, {Operand{1}, Operand{2}}};
+    Instruction inst1{spv::Op::OpTypeInt, {Operand{1}}};
+    Instruction inst2{spv::Op::OpTypeInt, {Operand{1}, Operand{2}}};
 
-    InstructionComparator comparator;
+    DefaultInstructionOrderingPolicy orderingPolicy;
 
     // Smaller operand count should be first
-    EXPECT_TRUE(comparator(inst1, inst2));
-    EXPECT_FALSE(comparator(inst2, inst1));
+    EXPECT_TRUE(orderingPolicy(inst1, inst2));
+    EXPECT_FALSE(orderingPolicy(inst2, inst1));
 }
 
-// Test InstructionComparator - Operand Comparison With ResID
+// Test ordering policy - operand comparison with ResID
 TEST(InstructionTests, CompareOperandsWithResID)
 {
-    Instruction inst1{spv::OpTypeInt, {Operand{1}, Operand{2, RES_ID}}};
-    Instruction inst2{spv::OpTypeInt, {Operand{1}, Operand{3, RES_ID}}};
+    Instruction inst1{spv::Op::OpTypeInt, {Operand{1}, Operand{2, RES_ID}}};
+    Instruction inst2{spv::Op::OpTypeInt, {Operand{1}, Operand{3, RES_ID}}};
 
-    InstructionComparator comparator;
-    EXPECT_FALSE(comparator(inst1, inst2));
+    DefaultInstructionOrderingPolicy orderingPolicy;
+    EXPECT_FALSE(orderingPolicy(inst1, inst2));
 }
 
-// Test InstructionComparator - Instruction Pointer Comparison
+// Test ordering policy - instruction pointer comparison
 TEST(InstructionTests, CompareInstructionPointers)
 {
-    Instruction instruction1{spv::OpTypeInt, {Operand{0u}}};
-    Instruction instruction2{spv::OpTypeInt, {Operand{1}}};
+    Instruction instruction1{spv::Op::OpTypeInt, {Operand{0u}}};
+    Instruction instruction2{spv::Op::OpTypeInt, {Operand{1}}};
 
     Operand instrOp1(&instruction1);
     Operand instrOp2(&instruction2);
 
-    Instruction inst1{spv::OpTypeInt, {instrOp1}};
-    Instruction inst2{spv::OpTypeInt, {instrOp2}};
+    Instruction inst1{spv::Op::OpTypeInt, {instrOp1}};
+    Instruction inst2{spv::Op::OpTypeInt, {instrOp2}};
 
-    InstructionComparator comparator;
-    EXPECT_EQ(comparator(inst1, inst2), instrOp1.m_InstructionPtr < instrOp2.m_InstructionPtr);
+    DefaultInstructionOrderingPolicy orderingPolicy;
+    EXPECT_EQ(orderingPolicy(inst1, inst2), instrOp1.m_InstructionPtr < instrOp2.m_InstructionPtr);
 }
 
-// Test InstructionComparator - Equal Instructions
+// Test ordering policy - equal instructions
 TEST(InstructionTests, CompareEqualInstructions)
 {
-    Instruction inst1{spv::OpTypeInt, {Operand{1}, Operand{2}}};
-    Instruction inst2{spv::OpTypeInt, {Operand{1}, Operand{2}}};
+    Instruction inst1{spv::Op::OpTypeInt, {Operand{1}, Operand{2}}};
+    Instruction inst2{spv::Op::OpTypeInt, {Operand{1}, Operand{2}}};
 
-    InstructionComparator comparator;
-    EXPECT_FALSE(comparator(inst1, inst2));
-    EXPECT_FALSE(comparator(inst2, inst1));
+    DefaultInstructionOrderingPolicy orderingPolicy;
+    EXPECT_FALSE(orderingPolicy(inst1, inst2));
+    EXPECT_FALSE(orderingPolicy(inst2, inst1));
 }
 
 // Test EmplaceInstruction - Different Instructions
 TEST(ModuleTests, EmplaceUniqueInstruction)
 {
     Module module;
-    Operand op1 = module.EmplaceInstruction(spv::OpTypeInt, {Operand{1}});
-    Operand op2 = module.EmplaceInstruction(spv::OpTypeFloat, {Operand{1}});
+    Operand op1 = module.EmplaceInstruction(spv::Op::OpTypeInt, {Operand{1}});
+    Operand op2 = module.EmplaceInstruction(spv::Op::OpTypeFloat, {Operand{1}});
 
     EXPECT_NE(op1.m_InstructionPtr, nullptr);
     EXPECT_NE(op2.m_InstructionPtr, nullptr);
@@ -109,8 +110,8 @@ TEST(ModuleTests, EmplaceUniqueInstruction)
 TEST(ModuleTests, EmplaceDuplicateInstruction)
 {
     Module module;
-    Operand op1 = module.EmplaceInstruction(spv::OpTypeInt, {Operand{1}});
-    Operand op2 = module.EmplaceInstruction(spv::OpTypeInt, {Operand{1}});
+    Operand op1 = module.EmplaceInstruction(spv::Op::OpTypeInt, {Operand{1}});
+    Operand op2 = module.EmplaceInstruction(spv::Op::OpTypeInt, {Operand{1}});
 
     EXPECT_NE(op1.m_InstructionPtr, nullptr);
     EXPECT_EQ(op1, op2);
@@ -138,12 +139,12 @@ TEST(ModuleTests, GetInstructionsOfType)
     module.EmplaceInstruction(spv::OpTypeInt, {Operand{1}});
     module.EmplaceInstruction(spv::OpTypeInt, {Operand{2}});
     module.EmplaceInstruction(spv::OpTypeFloat, {Operand{3}});
-
     auto range = module.GetInstructionsOfType(spv::OpTypeInt);
+
     // At least one should exist
     EXPECT_NE(range.first, range.second);
 
-    int count = std::distance(range.first, range.second);
+    auto count = std::distance(range.first, range.second);
     // Two OpTypeInt instructions should exist
     EXPECT_EQ(count, 2);
 }

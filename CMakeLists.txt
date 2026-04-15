@@ -23,6 +23,7 @@ option(BUILD_TOSA_SERIALIZATION_PARSER
 option(BUILD_TOSA_FOR_SPIRV_CODEGEN_GENERATOR
        "Build the tosa_for_spirv_codegen generator. This command line tool generates SPIRV binary from a TOSA \
         Flatbuffers file." ON)
+option(BUILD_MODEL_COMPARISON_TOOL "Build Model comparison tool" ON)
 option(BUILD_TOSA_REGEN "Build the tosa regen module." ON)
 option(BUILD_VGF_WRITER "Build the VGF Writer library.
                          A wrapper of the VGF Encoder allowing users to create .vgf files with tosa_for_spirv_codegen output." ON)
@@ -80,8 +81,8 @@ if(BUILD_FOR_COVERAGE)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --coverage")
 endif()
 
-if(COMPILER_IS_GNU_LIKE)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -Wall -Wextra -Werror -Wold-style-cast -Wno-missing-braces -Wconversion -Wsign-conversion")
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -Wall -Wextra -Wold-style-cast -Wno-missing-braces -Wconversion -Wsign-conversion")
     if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -Wno-psabi")
     endif()
@@ -128,6 +129,10 @@ target_include_directories(tosa_for_spirv_codegen
         ${CMAKE_CURRENT_SOURCE_DIR}/include/spirv
         ${CMAKE_CURRENT_SOURCE_DIR}/include/tosa)
 
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    target_compile_options(tosa_for_spirv_codegen PRIVATE -Werror -fno-exceptions -fno-rtti)
+endif()
+
 # Optional components
 if(BUILD_TOSA_SERIALIZATION_PARSER)
     add_subdirectory(${TOOLS_PATH}/parsers)
@@ -144,8 +149,9 @@ if(BUILD_TOSA_REGEN)
     add_subdirectory(${TOOLS_PATH}/tosa-regen)
 endif()
 
-if(BUILD_UNITTESTS OR BUILD_TOSA_REGEN)
+if(BUILD_UNITTESTS OR BUILD_TOSA_REGEN OR BUILD_MODEL_COMPARISON_TOOL)
     add_subdirectory(${TOOLS_PATH}/utils)
+    add_subdirectory(${TOOLS_PATH}/model-comparison)  # comparison functionality needed for testing
 endif()
 
 if(BUILD_UNITTESTS)

@@ -1,5 +1,5 @@
 //
-// Copyright © 2024-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2024-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -7,6 +7,8 @@
 #include <OpTestUtils.hpp>
 
 #include <ValidationUtils.hpp>
+
+#include <algorithm>
 
 namespace testutils
 {
@@ -57,12 +59,12 @@ void CheckModule(const std::shared_ptr<spirv::Module>& module,
     EXPECT_FALSE(testutils::DisassembleSPIRV(binary, true) == "");
 
     // Validating module content
-    const auto& opInstruction = module->GetInstructionsOfType(spv::Op::OpExtInst).first;
-    EXPECT_TRUE(opInstruction != module->GetSpirvGraph().end() && opInstruction->m_Operands.size() >= 4);
-
-    const auto& opCodeInstruction = opInstruction->m_Operands[3];
-    EXPECT_TRUE(opCodeInstruction.m_Type == spirv::LITERAL_WORD &&
-                static_cast<TOSAInstructions>(opCodeInstruction.m_LiteralWord) == op);
+    const auto [extBegin, extEnd] = module->GetInstructionsOfType(spv::Op::OpExtInst);
+    auto opInstruction = std::find_if(extBegin, extEnd, [op](const spirv::Instruction& instr) {
+        return instr.m_Operands.size() >= 4 && instr.m_Operands[3].m_Type == spirv::LITERAL_WORD &&
+               static_cast<TOSAInstructions>(instr.m_Operands[3].m_LiteralWord) == op;
+    });
+    EXPECT_TRUE(opInstruction != extEnd && opInstruction->m_Operands.size() >= 4);
 
     EXPECT_EQ(opInstruction->m_Operands[0].m_Type, spirv::INSTRUCTION_POINTER);
     const auto& outputInstruction = opInstruction->m_Operands[0].m_InstructionPtr;
@@ -72,7 +74,7 @@ void CheckModule(const std::shared_ptr<spirv::Module>& module,
     {
         CheckTensorType(outputInstruction,
                         outputs[0].GetDataType(),
-                        outputs[0].GetTensorShape().size(),
+                        static_cast<uint32_t>(outputs[0].GetTensorShape().size()),
                         outputs[0].GetTensorShape());
     }
     else if (outputs.size() == 2)
@@ -83,11 +85,11 @@ void CheckModule(const std::shared_ptr<spirv::Module>& module,
         EXPECT_TRUE(output1.m_Type == spirv::INSTRUCTION_POINTER && output2.m_Type == spirv::INSTRUCTION_POINTER);
         CheckTensorType(output1.m_InstructionPtr,
                         outputs[0].GetDataType(),
-                        outputs[0].GetTensorShape().size(),
+                        static_cast<uint32_t>(outputs[0].GetTensorShape().size()),
                         outputs[0].GetTensorShape());
         CheckTensorType(output2.m_InstructionPtr,
                         outputs[1].GetDataType(),
-                        outputs[1].GetTensorShape().size(),
+                        static_cast<uint32_t>(outputs[1].GetTensorShape().size()),
                         outputs[1].GetTensorShape());
     }
 
@@ -113,7 +115,7 @@ void CheckModule(const std::shared_ptr<spirv::Module>& module,
             const auto& inputInstruction = currentInst->m_Operands[0].m_InstructionPtr;
             CheckTensorType(inputInstruction,
                             input.GetTensor().GetDataType(),
-                            input.GetTensor().GetTensorShape().size(),
+                            static_cast<uint32_t>(input.GetTensor().GetTensorShape().size()),
                             input.GetTensor().GetTensorShape());
         }
         else

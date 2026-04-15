@@ -1,5 +1,5 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -241,7 +241,7 @@ TosaOperator GetTosaOperator(const spirv::Instruction& instruction)
                 if (currentInst->GetOpCode() == spv::Op::OpCompositeExtract)
                 {
                     tensorId = currentInst->m_Operands[2].m_InstructionPtr->m_Operands[1].m_LiteralWord;
-                    tensorIdx = currentInst->m_Operands[3].m_LiteralWord;
+                    tensorIdx = static_cast<uint8_t>(currentInst->m_Operands[3].m_LiteralWord);
                 }
                 uint32_t bindingId = 0;
                 if (currentInst->GetOpCode() == spv::Op::OpGraphInputARM)

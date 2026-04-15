@@ -1,5 +1,5 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 #pragma once
@@ -20,18 +20,18 @@ static const std::string AddZeroDimOutputTensor = SPIRV_HEADER +
        %uint = OpTypeInt 32 0
      %uint_1 = OpConstant %uint 1
 %_arr_uint_uint_1 = OpTypeArray %uint %uint_1
+     %uint_4 = OpConstant %uint 4
+%_arr_uint_uint_4 = OpTypeArray %uint %uint_4
           %6 = OpConstantComposite %_arr_uint_uint_1 %uint_1
           %7 = OpTypeTensorARM %uint %uint_1 %6
 %_ptr_UniformConstant_7 = OpTypePointer UniformConstant %7
-          %9 = OpVariable %_ptr_UniformConstant_7 UniformConstant
-     %uint_4 = OpConstant %uint 4
-%_arr_uint_uint_4 = OpTypeArray %uint %uint_4
          %13 = OpConstantComposite %_arr_uint_uint_4 %uint_1 %uint_1 %uint_1 %uint_1
          %14 = OpTypeTensorARM %uint %uint_4 %13
 %_ptr_UniformConstant_14 = OpTypePointer UniformConstant %14
+     %uint_0 = OpConstant %uint 0
+          %9 = OpVariable %_ptr_UniformConstant_7 UniformConstant
          %16 = OpVariable %_ptr_UniformConstant_14 UniformConstant
          %19 = OpVariable %_ptr_UniformConstant_14 UniformConstant
-     %uint_0 = OpConstant %uint 0
          %20 = OpTypeGraphARM 2 %7 %14 %14
                OpGraphEntryPointARM %21 "main" %9 %16 %19
          %21 = OpGraphARM %20

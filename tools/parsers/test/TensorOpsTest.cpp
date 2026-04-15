@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -68,7 +68,6 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, AvgPool2d)
     std::vector<int32_t> kernel = {1, 1};
     std::vector<int32_t> stride = {1, 1};
     std::vector<int32_t> pad = {1, 1, 1, 1};
-    int32_t acc_type = 1;
     // Create Attribute
     TosaAvgPool2dAttribute attribute(kernel, stride, pad, DType_INT32);
 
@@ -153,7 +152,6 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Conv2d)
     std::vector<int32_t> pad = {1, 1, 1, 1};
     std::vector<int32_t> stride = {1, 1};
     std::vector<int32_t> dilation = {1, 1};
-    int32_t acc_type = 1;
     bool local_bound = true;
     // Create Attribute
     TosaConv2dAttribute attribute(pad, stride, dilation, local_bound, DType_INT32);
@@ -257,7 +255,6 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Conv3d)
     std::vector<int32_t> pad = {1, 1, 1, 1, 1, 1};
     std::vector<int32_t> stride = {1, 1, 1};
     std::vector<int32_t> dilation = {1, 1, 1};
-    int32_t acc_type = 1;
     bool local_bound = true;
     // Create Attribute
     TosaConv3dAttribute attribute(pad, stride, dilation, local_bound, DType_INT32);
@@ -361,7 +358,6 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, DepthwiseConv2d)
     std::vector<int32_t> pad = {1, 1, 1, 1};
     std::vector<int32_t> stride = {1, 1};
     std::vector<int32_t> dilation = {1, 1};
-    int32_t acc_type = 1;
     bool local_bound = true;
     // Create Attribute
     TosaDepthwiseConv2dAttribute attribute(pad, stride, dilation, local_bound, DType_INT32);
@@ -732,7 +728,6 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, TransposeConv2d)
 {
     std::vector<int32_t> out_pad = {1, 1, 1, 1};
     std::vector<int32_t> stride = {1, 1};
-    int32_t acc_type = 1;
     bool local_bound = true;
     // Create Attribute
     TosaTransposeConv2dAttribute attribute(out_pad, stride, local_bound, DType_INT32);

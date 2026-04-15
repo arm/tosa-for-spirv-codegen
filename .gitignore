@@ -1,12 +1,36 @@
 #
-# Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
 # IDEs
 /.vscode/
+/.idea/
+/.clangd
+/.cache/
 
 # Build
 /build/
 /install/
 /external/
+/cmake-build-*/
+compile_commands.json
+CMakePresets.json
+
+# Python
+__pycache__/
+*.pyc
+
+# SPIR-V / TOSA artifacts
+*.spv
+*.dis
+*.vgf
+/tosa_demo.tosa
+/comparisons/
+
+# Debug / scratch files
+debug_*.cpp
+test_core.cpp
+config.txt
+*.backup
+*.diff

@@ -1,5 +1,5 @@
 #
-# Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
@@ -7,6 +7,7 @@ set(CMAKE_CXX_STANDARD 17)
 
 set(TOOL_SOURCE src/main.cpp)
 set(TOSA_REGEN_SOURCE
+    src/RegenTool.cpp
     src/TosaOperator.cpp
     src/TosaRegen.cpp
     src/SpirvParser.cpp)
@@ -14,6 +15,7 @@ set(TOSA_REGEN_SOURCE
 add_library(tosaregen STATIC ${TOSA_REGEN_SOURCE})
 target_include_directories(tosaregen PRIVATE ${TOOLS_PATH}/tosa-regen/include)
 target_include_directories(tosaregen PRIVATE ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/include/tosa ${PROJECT_SOURCE_DIR}/include/spirv)
+target_include_directories(tosaregen PRIVATE ${TOOLS_PATH}/model-comparison/include)
 target_include_directories(tosaregen PRIVATE ${SPIRV_HEADERS_SOURCE_PATH}/include)
 target_include_directories(tosaregen PRIVATE ${SPIRV_HEADERS_SOURCE_PATH})
 target_include_directories(tosaregen PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -45,8 +47,8 @@ else()
 endif()
 
 
-target_include_directories(tosaregen PRIVATE ${FLATBUFFERS_SOURCE_PATH}/include)
-target_include_directories(tosa-regen PRIVATE ${FLATBUFFERS_SOURCE_PATH}/include)
+target_include_directories(tosaregen SYSTEM PRIVATE ${FLATBUFFERS_SOURCE_PATH}/include)
+target_include_directories(tosa-regen SYSTEM PRIVATE ${FLATBUFFERS_SOURCE_PATH}/include)
 
 # Find TOSA Serialization Library
 set(TOSA_SERIALIZATION_LIBRARY libtosa_serialization_lib.a)
@@ -65,10 +67,10 @@ else()
 endif()
 
 # Include headers for dependencies and sub dependencies of the TOSA Serialization Library
-target_include_directories(tosaregen PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/include)
-target_include_directories(tosaregen PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/third_party/half/include)
-target_include_directories(tosa-regen PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/include)
-target_include_directories(tosa-regen PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/third_party/half/include)
+target_include_directories(tosaregen SYSTEM PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/include)
+target_include_directories(tosaregen SYSTEM PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/third_party/half/include)
+target_include_directories(tosa-regen SYSTEM PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/include)
+target_include_directories(tosa-regen SYSTEM PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/third_party/half/include)
 
 
 # Link libraries
@@ -78,5 +80,8 @@ target_link_libraries(tosaregen PRIVATE utils)
 target_link_libraries(tosa-regen PRIVATE tosa_for_spirv_codegen)
 target_link_libraries(tosa-regen PRIVATE utils)
 target_link_libraries(tosa-regen PRIVATE tosaregen)
+target_link_libraries(tosa-regen PRIVATE module_comparator)
+target_include_directories(tosa-regen PRIVATE ${TOOLS_PATH}/model-comparison/include)
 
-install(TARGETS tosa-regen RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS tosa-regen
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

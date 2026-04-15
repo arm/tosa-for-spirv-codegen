@@ -13,8 +13,8 @@ ARGPARSE_DIR=$EXTERNAL_DIR/argparse
 
 rm -rf $ARGPARSE_DIR
 
-# Pinned SHA for main-with-ARM-patches branch
-ARGPARSE_REVISION="tags/v3.1"
+# Pinned SHA of argparse v3.1
+ARGPARSE_REVISION="68fd0277eea5412aff9b91c0b70efc698359dae0"
 
 echo "+++ Cloning Argparse"
 mkdir -p $ARGPARSE_DIR

@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -201,11 +201,11 @@ std::vector<Operand> ParseOp(spv::Op op, std::istringstream& line, ResIdMap& res
             line >> token;
             if (token == "DescriptorSet")
             {
-                operands.emplace_back(spv::DecorationDescriptorSet);
+                operands.emplace_back(static_cast<uint32_t>(spv::Decoration::DecorationDescriptorSet));
             }
             else if (token == "Binding")
             {
-                operands.emplace_back(spv::DecorationBinding);
+                operands.emplace_back(static_cast<uint32_t>(spv::Decoration::DecorationBinding));
             }
             line >> token;
             vals = ParseOperand(token, resIdMap);
@@ -214,7 +214,8 @@ std::vector<Operand> ParseOp(spv::Op op, std::istringstream& line, ResIdMap& res
         }
         case spv::Op::OpMemoryModel:
         {
-            return {Operand(spv::AddressingModelLogical), Operand(spv::MemoryModelVulkan)};
+            return {Operand(static_cast<uint32_t>(spv::AddressingModel::AddressingModelLogical)),
+                    Operand(static_cast<uint32_t>(spv::MemoryModel::MemoryModelVulkan))};
         }
         case spv::Op::OpCapability:
         {
@@ -225,7 +226,7 @@ std::vector<Operand> ParseOp(spv::Op op, std::istringstream& line, ResIdMap& res
         case spv::Op::OpTypePointer:
         {
             // skip first operand
-            operands.emplace_back(spv::StorageClassUniformConstant);
+            operands.emplace_back(static_cast<uint32_t>(spv::StorageClass::StorageClassUniformConstant));
             line >> token;
             line >> token;
             const auto vals = ParseOperand(token, resIdMap);
@@ -237,7 +238,7 @@ std::vector<Operand> ParseOp(spv::Op op, std::istringstream& line, ResIdMap& res
             line >> token;
             const auto vals = ParseOperand(token, resIdMap);
             operands.insert(operands.end(), vals.begin(), vals.end());
-            operands.emplace_back(spv::StorageClassUniformConstant);
+            operands.emplace_back(static_cast<uint32_t>(spv::StorageClass::StorageClassUniformConstant));
             return operands;
         }
         default:
@@ -299,8 +300,8 @@ void ParseSpirvTextImpl(const std::string& text, Module& module, ResIdMap& resId
                 }
             }
         }
-        if (firstPass && (opcode == spv::Op::OpDecorate || opcode == spv::Op::OpGraphEntryPointARM) ||
-            opcode == spv::Op::OpNop)
+        if ((firstPass || opcode == spv::Op::OpNop) &&
+            (opcode == spv::Op::OpDecorate || opcode == spv::Op::OpGraphEntryPointARM))
         {
             continue;
         }

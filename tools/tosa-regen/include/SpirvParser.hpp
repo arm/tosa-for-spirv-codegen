@@ -1,5 +1,5 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -8,6 +8,7 @@
 #include <EnumMaps.hpp>
 #include <Instruction.hpp>
 #include <OperatorDefinitions.hpp>
+#include <StringUtils.hpp>
 #include <Tensor.hpp>
 #include <TosaOperator.hpp>
 

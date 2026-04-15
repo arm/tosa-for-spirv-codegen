@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -67,7 +67,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Rescale)
     bool output_unsigned = true;
     // Create Attribute
     TosaRescaleAttribute attribute(scale32,
-                                   static_cast<const RoundingMode>(rounding_mode),
+                                   static_cast<RoundingMode>(rounding_mode),
                                    per_channel,
                                    input_unsigned,
                                    output_unsigned);

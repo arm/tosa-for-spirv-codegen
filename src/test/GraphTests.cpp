@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -19,7 +19,7 @@ using namespace spv;
 using namespace tosa;
 
 // Helper method to check module header in binary is correct.
-static void CheckHeader(const std::vector<uint32_t>& binary, const uint32_t bound)
+[[maybe_unused]] static void CheckHeader(const std::vector<uint32_t>& binary, const uint32_t bound)
 {
     // Magic Number
     EXPECT_TRUE(binary.at(0) == 0x07230203);
@@ -71,7 +71,7 @@ std::vector<int64_t> ExtractShapeFromTensor(const spirv::Instruction* tensorInst
 {
     const auto tensorShape = tensorInstruction->m_Operands[3].m_InstructionPtr;
 
-    if (tensorShape->m_Opcode == spv::OpConstantCompositeReplicateEXT)
+    if (tensorShape->m_Opcode == spv::Op::OpConstantCompositeReplicateEXT)
     {
         const unsigned int value = tensorShape->m_Operands[2].m_InstructionPtr->m_Operands[2].m_LiteralWord;
         const auto array = tensorShape->m_Operands[0].m_InstructionPtr;
@@ -110,10 +110,10 @@ TEST(TOSA_FOR_SPIRV_CODEGEN, TestInputOutputOrder)
 
     graph.FinalizeGraph();
 
-    const auto [graphTypeBegin, graphTypeEnd] = module->GetInstructionsOfType(spv::OpTypeGraphARM);
+    const auto [graphTypeBegin, graphTypeEnd] = module->GetInstructionsOfType(spv::Op::OpTypeGraphARM);
     EXPECT_EQ(std::distance(graphTypeBegin, graphTypeEnd), 1);
 
-    const auto [entryPointBegin, entryPointEnd] = module->GetInstructionsOfType(spv::OpGraphEntryPointARM);
+    const auto [entryPointBegin, entryPointEnd] = module->GetInstructionsOfType(spv::Op::OpGraphEntryPointARM);
     EXPECT_EQ(std::distance(entryPointBegin, entryPointEnd), 1);
     const auto entryPointInstruction = *entryPointBegin;
 
@@ -126,10 +126,10 @@ TEST(TOSA_FOR_SPIRV_CODEGEN, TestInputOutputOrder)
 
     // map the bindings in the module to the opVariables that will be the operands of GraphEntryPoint
     std::unordered_map<const spirv::Instruction*, unsigned int> opVariableToBindingId;
-    auto [decorateBegin, decorateEnd] = module->GetInstructionsOfType(spv::OpDecorate);
+    auto [decorateBegin, decorateEnd] = module->GetInstructionsOfType(spv::Op::OpDecorate);
     for (auto it = decorateBegin; it != decorateEnd; ++it)
     {
-        if (it->m_Operands[1].m_LiteralWord != spv::DecorationBinding)
+        if (it->m_Operands[1].m_LiteralWord != static_cast<uint32_t>(spv::Decoration::DecorationBinding))
         {
             continue;
         }
@@ -215,8 +215,8 @@ TEST(GraphTests, CreateConstant)
     auto boolTrue = CreateConstant(1, DataType::bool_t, *sharedModule);
     auto boolFalse = CreateConstant(0, DataType::bool_t, *sharedModule);
 
-    EXPECT_EQ(boolTrue.m_InstructionPtr->GetOpCode(), OpConstantTrue);
-    EXPECT_EQ(boolFalse.m_InstructionPtr->GetOpCode(), OpConstantFalse);
+    EXPECT_EQ(boolTrue.m_InstructionPtr->GetOpCode(), spv::Op::OpConstantTrue);
+    EXPECT_EQ(boolFalse.m_InstructionPtr->GetOpCode(), spv::Op::OpConstantFalse);
 }
 
 TEST(GraphTests, CreateConstantCompositeBasic)
@@ -272,7 +272,7 @@ TEST(GraphTests, CreateConstantCompositeTypedBool)
 
     const auto result = CreateConstantComposite(boolData, typeId, *sharedModule, tosa::DataType::bool_t);
 
-    ASSERT_EQ(result.m_InstructionPtr->GetOpCode(), spv::OpConstantComposite);
+    ASSERT_EQ(result.m_InstructionPtr->GetOpCode(), spv::Op::OpConstantComposite);
     ASSERT_EQ(result.m_InstructionPtr->m_Operands.size(), boolData.size() + 2);
 
     // Verify each element is a bool constant
@@ -281,11 +281,11 @@ TEST(GraphTests, CreateConstantCompositeTypedBool)
         const auto constant = result.m_InstructionPtr->m_Operands[i + 2].m_InstructionPtr;
         if (boolData[i] == 1)
         {
-            EXPECT_EQ(constant->GetOpCode(), spv::OpConstantTrue) << "Expected OpConstantTrue for index " << i;
+            EXPECT_EQ(constant->GetOpCode(), spv::Op::OpConstantTrue) << "Expected OpConstantTrue for index " << i;
         }
         else
         {
-            EXPECT_EQ(constant->GetOpCode(), spv::OpConstantFalse) << "Expected OpConstantFalse for index " << i;
+            EXPECT_EQ(constant->GetOpCode(), spv::Op::OpConstantFalse) << "Expected OpConstantFalse for index " << i;
         }
     }
 }
@@ -330,15 +330,18 @@ TEST(GraphTests, AddOperator)
     const auto sharedModule = CreateModule(TOSAVersion{});
     Graph graph(sharedModule, "TestGraph");
 
-    std::vector<ResId> inputs = {ResId(1)};
+    Tensor inputTensor(DataType::int32_t, {2, 3, 4});
+    ResId input1 = graph.AddInput(inputTensor, 0);
+    ResId input2 = graph.AddInput(inputTensor, 1);
 
-    Tensor tensor(DataType::int32_t, {2, 3, 4});
-    std::vector<Tensor> outputs = {tensor};
+    Tensor outputTensor(DataType::int32_t, {2, 3, 4});
+    std::vector<Tensor> outputs = {outputTensor};
     std::vector<Attribute> attributes = {};
 
-    auto result = graph.AddOperator(OperatorEnum::Add, inputs, outputs, attributes);
+    auto result = graph.AddOperator(OperatorEnum::Add, {input1, input2}, outputs, attributes);
 
     EXPECT_FALSE(result.empty());
+    EXPECT_FALSE(tfsc::IsError(result[0]));
 }
 
 TEST(GraphTests, AddInput)
@@ -374,7 +377,7 @@ TEST(GraphTests, FinalizeGraph)
 
     graph.FinalizeGraph();
 
-    auto range = sharedModule->GetInstructionsOfType(spv::OpGraphEndARM);
+    auto range = sharedModule->GetInstructionsOfType(spv::Op::OpGraphEndARM);
     EXPECT_NE(range.first, range.second);
 }
 
@@ -385,7 +388,7 @@ TEST(GraphTests, FinalizeGraphLoop)
     Graph graph(sharedModule, "TestGraph");
 
     Tensor inputTensor(DataType::int32_t, {2, 2});
-    ResId inputRes = graph.AddInput(inputTensor, 0);
+    static_cast<void>(graph.AddInput(inputTensor, 0));
 
     Tensor outputTensor(DataType::int32_t, {2, 2});
     ResId outputRes = graph.AddGraphConstant(outputTensor);
@@ -394,7 +397,7 @@ TEST(GraphTests, FinalizeGraphLoop)
 
     graph.FinalizeGraph();
 
-    auto range = sharedModule->GetInstructionsOfType(spv::OpGraphEndARM);
+    auto range = sharedModule->GetInstructionsOfType(spv::Op::OpGraphEndARM);
     EXPECT_NE(range.first, range.second);
 }
 

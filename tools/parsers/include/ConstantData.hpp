@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -22,7 +22,7 @@ using ConstantData = std::variant<std::vector<uint8_t>,
 using PointerPair = std::pair<const void*, std::size_t>;
 
 // Converts a vector of ConstantData to a vector of void* pointers
-static std::vector<PointerPair> ConvertConstantDataToVoid(std::vector<ConstantData> constants)
+[[maybe_unused]] static std::vector<PointerPair> ConvertConstantDataToVoid(std::vector<ConstantData> constants)
 {
     std::vector<PointerPair> voidPointers;
     voidPointers.reserve(constants.size());

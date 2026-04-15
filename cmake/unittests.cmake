@@ -39,22 +39,31 @@ enable_testing()
 file(GLOB_RECURSE TEST_SRCS_CORE CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/test/*.cpp)
 file(GLOB_RECURSE TEST_SRCS_OPERATOR CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/test/operatorTests/*.cpp)
 file(GLOB_RECURSE UTILS CONFIGURE_DEPENDS ${TOOLS_PATH}/utils/src/test/*.cpp)
+file(GLOB_RECURSE COMPARISON CONFIGURE_DEPENDS ${TOOLS_PATH}/model-comparison/src/test/*.cpp)
+list(REMOVE_ITEM COMPARISON ${TOOLS_PATH}/model-comparison/src/test/ModelParsersTest.cpp)
 
-set(UNITTEST_SRCS ${TEST_SRCS_CORE} ${TEST_SRCS_OPERATOR} ${UTILS})
+set(UNITTEST_SRCS ${TEST_SRCS_CORE} ${TEST_SRCS_OPERATOR} ${UTILS} ${COMPARISON})
 
 if (BUILD_TOSA_SERIALIZATION_PARSER)
   file(GLOB_RECURSE TEST_SRCS_TOSA_PARSER ${TOOLS_PATH}/parsers/test/*.cpp)
   list(APPEND UNITTEST_SRCS ${TEST_SRCS_TOSA_PARSER})
 endif()
 
-if (BUILD_TOSA_2_SPIRV_GENERATOR AND NOT ANDROID)
+if (BUILD_TOSA_FOR_SPIRV_CODEGEN_GENERATOR AND NOT ANDROID)
   file(GLOB_RECURSE TEST_SRCS_SPIRV_GEN ${TOOLS_PATH}/generator/test/*.cpp)
   list(APPEND UNITTEST_SRCS ${TEST_SRCS_SPIRV_GEN})
+  list(APPEND UNITTEST_SRCS ${TOOLS_PATH}/generator/GeneratorTool.cpp)
 endif()
 
 if (BUILD_TOSA_REGEN)
     file(GLOB_RECURSE TOSA_REGEN CONFIGURE_DEPENDS ${TOOLS_PATH}/tosa-regen/src/test/*.cpp)
     list(APPEND UNITTEST_SRCS ${TOSA_REGEN})
+endif()
+
+if (BUILD_MODEL_COMPARISON_TOOL AND BUILD_TOSA_SERIALIZATION_PARSER AND BUILD_VGF_WRITER)
+    list(APPEND UNITTEST_SRCS ${TOOLS_PATH}/model-comparison/src/test/ModelParsersTest.cpp)
+    list(APPEND UNITTEST_SRCS ${TOOLS_PATH}/model-comparison/src/ModelParsers.cpp)
+    list(APPEND UNITTEST_SRCS ${TOOLS_PATH}/model-comparison/src/ComparisonTool.cpp)
 endif()
 
 add_executable(tosa_for_spirv_tests ${UNITTEST_SRCS})
@@ -63,13 +72,26 @@ target_include_directories(tosa_for_spirv_tests PRIVATE
   ${CMAKE_SOURCE_DIR}/include
   ${CMAKE_SOURCE_DIR}/src
   ${SPIRV_TOOLS_SOURCE_PATH}/include
+  ${ARGPARSE_SOURCE_PATH}/include/argparse
+  ${TOOLS_PATH}/generator
   ${TOOLS_PATH}/utils/include
-  ${TOOLS_PATH}/utils/src)
+  ${TOOLS_PATH}/utils/src
+  ${TOOLS_PATH}/model-comparison/src)
 
-add_subdirectory(${GOOGLETEST_PATH} ${GOOGLETEST_PATH}/build)
+set(INSTALL_GTEST OFF CACHE BOOL "Disable GoogleTest install rules for vendored builds." FORCE)
+add_subdirectory(${GOOGLETEST_PATH} ${CMAKE_BINARY_DIR}/third_party/googletest)
+
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  foreach(_gtest_target IN ITEMS gtest gtest_main gmock gmock_main)
+    if(TARGET ${_gtest_target})
+      target_compile_options(${_gtest_target} PRIVATE -w)
+    endif()
+  endforeach()
+endif()
 
 target_link_libraries(tosa_for_spirv_tests PRIVATE
   tosa_for_spirv_codegen
+  module_comparator
   utils
   GTest::gtest_main)
 
@@ -88,6 +110,9 @@ if (BUILD_TOSA_SERIALIZATION_PARSER)
   target_include_directories(tosa_for_spirv_tests PRIVATE
     ${TOOLS_PATH}/parsers/include
     ${TOOLS_PATH}/parsers/src
+    ${TOOLS_PATH}/model-comparison/include)
+
+    target_include_directories(tosa_for_spirv_tests SYSTEM PRIVATE
     ${SERIALIZATION_LIB_SOURCE_PATH}/include
     ${SERIALIZATION_LIB_SOURCE_PATH}/third_party/half/include
     ${FLATBUFFERS_SOURCE_PATH}/include)
@@ -105,7 +130,7 @@ if (BUILD_TOSA_SERIALIZATION_PARSER)
   endif()
 endif()
 
-if (BUILD_TOSA_2_SPIRV_GENERATOR)
+if (BUILD_TOSA_FOR_SPIRV_CODEGEN_GENERATOR)
   target_include_directories(tosa_for_spirv_tests PRIVATE
     ${TOOLS_PATH}/vgfwriter/include
     ${VGF_ENCODER_PATH}/include
@@ -149,6 +174,11 @@ if (BUILD_TOSA_2_SPIRV_GENERATOR)
           ${VGF_UTILS_LIBRARY_PATH}
           ${VGF_ENCODER_LIBRARY_PATH}
           vgfWriter)
+elseif (BUILD_MODEL_COMPARISON_TOOL AND BUILD_TOSA_SERIALIZATION_PARSER AND BUILD_VGF_WRITER)
+  target_include_directories(tosa_for_spirv_tests PRIVATE
+    ${TOOLS_PATH}/vgfwriter/include
+    ${VGF_ENCODER_PATH}/include)
+  target_link_libraries(tosa_for_spirv_tests PRIVATE vgfWriter)
 endif()
 
 if (BUILD_TOSA_REGEN)

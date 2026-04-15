@@ -1,8 +1,9 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
+#include <ModuleComparator.hpp>
 #include <OpTestUtils.hpp>
 #include <TosaSerializationParser.hpp>
 
@@ -36,7 +37,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, ConstInputOpTest)
     std::vector<int> multiplier = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
     std::vector<int> shift = {42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42};
     TosaRescaleAttribute rescaleAttribute(scale32,
-                                          static_cast<const RoundingMode>(rounding_mode),
+                                          static_cast<RoundingMode>(rounding_mode),
                                           per_channel,
                                           input_unsigned,
                                           output_unsigned);
@@ -354,7 +355,7 @@ std::unique_ptr<TosaSerializationBasicBlock> ParserGeneratorSimpleMaxpool2dModel
                                                                std::vector<std::string>{inputName},
                                                                std::vector<std::string>{outputName});
 
-    return std::move(block);
+    return block;
 }
 
 // Simple Parser API usage test referenced in the README.md
@@ -370,12 +371,9 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Readme)
     // This can then be disassembled into human-readable SPIR-V or passed for execution.
     const auto module = parser.GenerateSPIRVModule("main");
 
-    const auto binary0= tfsc::WriteToBinary(module);
-    const auto actualText= testutils::DisassembleSPIRV(binary0, /*friendlyNames=*/false);
-    const auto actualBinary= tfsc::WriteToBinary(testutils::LoadSPIRVDisassembly(actualText));
-    const auto expectedBinary= tfsc::WriteToBinary(
-                                        testutils::LoadSPIRVDisassembly(spirvmodels::SimpleMaxpool2d));
-    EXPECT_EQ(actualBinary, expectedBinary);
+    // Ensure output is as expected
+    const auto diff = testutils::CompareModules(module, spirvmodels::SimpleMaxpool2d);
+    EXPECT_TRUE(diff.empty());
 }
 
 // Multi Layer Conv2d reusing the weight and bias GraphConstantId
@@ -397,7 +395,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DRescaleConv2DModel()
     std::vector<int> multiplier = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
     std::vector<int> shift = {42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42};
     TosaRescaleAttribute rescaleAttribute(scale32,
-                                          static_cast<const RoundingMode>(rounding_mode),
+                                          static_cast<RoundingMode>(rounding_mode),
                                           per_channel,
                                           input_unsigned,
                                           output_unsigned);
@@ -598,7 +596,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DRescaleConv2DModel()
                                                                std::vector<std::string>{inputName},
                                                                std::vector<std::string>{output2Name});
 
-    return std::move(block);
+    return block;
 }
 
 TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Conv2DRescaleConv2D)
@@ -609,13 +607,8 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Conv2DRescaleConv2D)
     TosaSerializationParser parser(block.get());
 
     const auto module1 = parser.GenerateSPIRVModule("main");
-    const auto text1 = testutils::DisassembleSPIRV(tfsc::WriteToBinary(module1), false);
-    const auto text2 = spirvmodels::Conv2DRescaleConv2D;
-
-    const auto actualBinary = tfsc::WriteToBinary(testutils::LoadSPIRVDisassembly(text1));
-    const auto expectedBinary = tfsc::WriteToBinary(testutils::LoadSPIRVDisassembly(text2));
-
-    EXPECT_EQ(actualBinary, expectedBinary);
+    const auto diff = testutils::CompareModules(module1, spirvmodels::Conv2DRescaleConv2D);
+    EXPECT_TRUE(diff.empty());
 }
 
 // Invalid block with graph input and output directly connected via IdentityOps
@@ -895,7 +888,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorIdentityConv2DIdentityMode
                                                                std::vector<std::string>{identity1InputName},
                                                                std::vector<std::string>{identity2OutputName});
 
-    return std::move(block);
+    return block;
 }
 
 TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, IdentityConv2dIdentity)
@@ -942,7 +935,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityConv2DModel(
     std::vector<int> multiplier = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
     std::vector<int> shift = {42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42};
     TosaRescaleAttribute rescaleAttribute(scale32,
-                                          static_cast<const RoundingMode>(rounding_mode),
+                                          static_cast<RoundingMode>(rounding_mode),
                                           per_channel,
                                           input_unsigned,
                                           output_unsigned);
@@ -1152,7 +1145,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityConv2DModel(
                                                                std::vector<std::string>{inputName},
                                                                std::vector<std::string>{outputName});
 
-    return std::move(block);
+    return block;
 }
 
 TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Conv2dIdentityConv2d)
@@ -1161,15 +1154,12 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Conv2dIdentityConv2d)
     auto block = GeneratorConv2DIdentityConv2DModel();
 
     TosaSerializationParser parser(block.get());
+    testutils::ComparatorOptions co;
+    co.m_modelView = testutils::ModelView::module;
     auto module1 = parser.GenerateSPIRVModule("main");
-
-    std::vector<uint32_t> spirv = tfsc::WriteToBinary(module1);
-    const auto text1 = testutils::DisassembleSPIRV(spirv, false);
-    const auto text2 = spirvmodels::Conv2DRescaleConv2D;
-
-    const auto actualBinary = tfsc::WriteToBinary(testutils::LoadSPIRVDisassembly(text1));
-    const auto expectedBinary = tfsc::WriteToBinary(testutils::LoadSPIRVDisassembly(text2));
-    EXPECT_EQ(actualBinary, expectedBinary);
+    const auto diff =
+        testutils::CompareModules(module1, testutils::LoadSPIRVDisassembly(spirvmodels::Conv2DRescaleConv2D), co);
+    EXPECT_TRUE(diff.empty());
 }
 
 // Multi Layer CONV2D - IDENTITY - (Graph Output) - IDENTITY - RESCALE - CONV2D
@@ -1205,7 +1195,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityOutputConv2D
     std::vector<int> multiplier = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
     std::vector<int> shift = {42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42};
     TosaRescaleAttribute rescaleAttribute(scale32,
-                                          static_cast<const RoundingMode>(rounding_mode),
+                                          static_cast<RoundingMode>(rounding_mode),
                                           per_channel,
                                           input_unsigned,
                                           output_unsigned);
@@ -1427,7 +1417,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityOutputConv2D
                                                                std::vector<std::string>{inputName},
                                                                std::vector<std::string>{outputName, identity1OutName});
 
-    return std::move(block);
+    return block;
 }
 
 TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Conv2dIdentityConv2dDualOutput)
@@ -1438,14 +1428,11 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Conv2dIdentityConv2dDualOutput)
     TosaSerializationParser parser(block.get());
 
     const auto module1 = parser.GenerateSPIRVModule("main");
-    std::vector<uint32_t> spirv = tfsc::WriteToBinary(module1);
-    const auto text1 = testutils::DisassembleSPIRV(spirv, false);
-    const auto text2 = spirvmodels::Conv2DRescaleConv2DDualOutput;
-
-    const auto actualBinary = tfsc::WriteToBinary(testutils::LoadSPIRVDisassembly(text1));
-    const auto expectedBinary = tfsc::WriteToBinary(testutils::LoadSPIRVDisassembly(text2));
-    EXPECT_EQ(actualBinary, expectedBinary);
+    const auto diff = testutils::CompareModules(module1, spirvmodels::Conv2DRescaleConv2DDualOutput);
+    EXPECT_TRUE(diff.empty());
 }
+
+// Struct containing golden SPIRV of Add operator with one input having an empty shape.
 
 // Test case to test that we correctly transform empty tensor shape to shape of { 1 } otherwise this would fail.
 TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, EmptyTensor)
@@ -1489,7 +1476,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, EmptyTensor)
 
     auto module1 = parser.GenerateSPIRVModule("main");
     const auto binarySpirv = tfsc::WriteToBinary(module1);
-    const std::string outputStr(testutils::DisassembleSPIRV(binarySpirv, true));
 
-    EXPECT_EQ(spirvmodels::AddZeroDimOutputTensor, outputStr);
+    const auto diff = testutils::CompareModules(module1, spirvmodels::AddZeroDimOutputTensor);
+    EXPECT_TRUE(diff.empty()) << diff;
 }

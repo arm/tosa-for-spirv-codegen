@@ -1,5 +1,5 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -292,7 +292,7 @@ GetTosaSerializationTensor(const tfsc::tosa::Tensor& tensor, const std::string& 
                                                             shape,
                                                             GetTosaSerializationType(tensor.GetDataType()),
                                                             dataUint8);
-    return std::move(result);
+    return result;
 }
 
 void SortTosaSerializationOperators(std::vector<std::unique_ptr<TosaSerializationOperator>>& operators,
@@ -386,6 +386,56 @@ std::vector<TosaOperator> Spirv2operators(const std::shared_ptr<spirv::Module>& 
     }
 
     std::vector<TosaOperator> result{operators.begin(), operators.end()};
+    return result;
+}
+
+std::vector<TosaOperator> Spirv2graphOps(const std::shared_ptr<spirv::Module>& module)
+{
+    auto operandInstructions = module->GetInstructionsOfType(spv::Op::OpExtInst);
+    std::vector<spirv::Instruction> instructions{operandInstructions.first, operandInstructions.second};
+
+    // Sort by the output ResId so we get topological (data-flow) order:
+    // ResIds are assigned sequentially, so lower ResId == earlier instruction.
+    std::sort(instructions.begin(), instructions.end(), [](const spirv::Instruction& a, const spirv::Instruction& b) {
+        return a.m_Operands[1].m_LiteralWord < b.m_Operands[1].m_LiteralWord;
+    });
+
+    std::vector<TosaOperator> result;
+    result.reserve(instructions.size());
+    for (const auto& instruction : instructions)
+    {
+        result.push_back(GetTosaOperator(instruction));
+    }
+    return result;
+}
+
+std::vector<uint32_t> GetGraphOutputResIds(const std::shared_ptr<spirv::Module>& module)
+{
+    // Each OpGraphSetOutputARM has operand[0] = instruction producing the output tensor
+    // and operand[1] = output slot index. Collect in slot order.
+    const auto& outputOps = module->GetInstructionsOfType(spv::Op::OpGraphSetOutputARM);
+    std::vector<std::pair<uint32_t, uint32_t>> slotResId; // {slot, resId}
+    for (auto it = outputOps.first; it != outputOps.second; ++it)
+    {
+        const auto& producerInst = it->m_Operands[0].m_InstructionPtr;
+        uint32_t resId = 0;
+        if (producerInst->m_Opcode == spv::Op::OpExtInst)
+        {
+            resId = producerInst->m_Operands[1].m_LiteralWord;
+        }
+        else if (producerInst->m_Opcode == spv::Op::OpCompositeExtract)
+        {
+            resId = producerInst->m_Operands[2].m_InstructionPtr->m_Operands[1].m_LiteralWord;
+        }
+        const uint32_t slot = it->m_Operands[1].m_LiteralWord;
+        slotResId.push_back({slot, resId});
+    }
+    std::sort(slotResId.begin(), slotResId.end());
+    std::vector<uint32_t> result;
+    for (const auto& p : slotResId)
+    {
+        result.push_back(p.second);
+    }
     return result;
 }
 
@@ -484,7 +534,7 @@ GetTosaSerializationHandler(const std::shared_ptr<tfsc::spirv::Module>& module,
     {
         const auto& outputInstruction = instructionIt->m_Operands[0].m_InstructionPtr;
         uint32_t tensorId = 0;
-        uint32_t tensorIdx = 0;
+        uint8_t tensorIdx = 0;
         if (outputInstruction->m_Opcode == spv::Op::OpExtInst)
         {
             tensorId = outputInstruction->m_Operands[1].m_LiteralWord;
@@ -492,7 +542,7 @@ GetTosaSerializationHandler(const std::shared_ptr<tfsc::spirv::Module>& module,
         else if (outputInstruction->m_Opcode == spv::Op::OpCompositeExtract)
         {
             tensorId = outputInstruction->m_Operands[2].m_InstructionPtr->m_Operands[1].m_LiteralWord;
-            tensorIdx = outputInstruction->m_Operands[3].m_LiteralWord;
+            tensorIdx = static_cast<uint8_t>(outputInstruction->m_Operands[3].m_LiteralWord);
         }
         graphOutputNames.push_back(GetTosaSerializationTensorName(tensorId, tensorIdx, tensorNameMap, "tensor_"));
     }
@@ -527,7 +577,7 @@ GetTosaSerializationHandler(const std::shared_ptr<tfsc::spirv::Module>& module,
     auto tosaHandler = std::make_unique<TosaSerializationHandler>();
     tosaHandler->GetRegions().push_back(std::move(tosaRegion));
 
-    return std::move(tosaHandler);
+    return tosaHandler;
 }
 
 } // namespace tosaregen

@@ -1,5 +1,5 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -29,7 +29,7 @@ TEST(OperandTests, TypeAndWordSize)
     Operand longStrOperand("LongerString");
     EXPECT_EQ(longStrOperand.WordSize(), 4); // "LongerString" (13 chars + 1 null)
 
-    Instruction instruction{spv::OpTypeGraphARM, {Operand{0u}, Operand{0u}}};
+    Instruction instruction{spv::Op::OpTypeGraphARM, {Operand{0u}, Operand{0u}}};
     Operand instrOperand(&instruction);
     EXPECT_EQ(instrOperand.m_Type, INSTRUCTION_POINTER);
     EXPECT_EQ(Operand().m_Type, UNINITIALIZED);
@@ -54,8 +54,8 @@ TEST(OperandTests, Operators)
     EXPECT_NE(strOperand1, strOperand3);
     EXPECT_LT(strOperand1, strOperand3);
 
-    Instruction instruction1{spv::OpTypeGraphARM, {Operand{0u}, Operand{0u}}};
-    Instruction instruction2{spv::OpTypeGraphARM, {Operand{1}, Operand{1}}};
+    Instruction instruction1{spv::Op::OpTypeGraphARM, {Operand{0u}, Operand{0u}}};
+    Instruction instruction2{spv::Op::OpTypeGraphARM, {Operand{1}, Operand{1}}};
 
     Operand instrOperand1(&instruction1), instrOperand2(&instruction1), instrOperand3(&instruction2);
     EXPECT_EQ(instrOperand1, instrOperand2);
@@ -66,7 +66,7 @@ TEST(OperandTests, Operators)
 // Test Copy Constructor & Copy Assignment
 TEST(OperandTests, CopyBehavior)
 {
-    Instruction instruction{spv::OpTypeGraphARM, {Operand{0u}, Operand{0u}}};
+    Instruction instruction{spv::Op::OpTypeGraphARM, {Operand{0u}, Operand{0u}}};
 
     // Test Copy Constructor
     Operand intOriginal(123);
@@ -129,7 +129,7 @@ TEST(OperandTests, MoveBehavior)
     EXPECT_EQ(*movedStr.m_LiteralStr, "MoveTest");
     EXPECT_EQ(strOriginal.m_LiteralStr, nullptr);
 
-    Instruction instruction{spv::OpTypeGraphARM, {Operand{0u}, Operand{0u}}};
+    Instruction instruction{spv::Op::OpTypeGraphARM, {Operand{0u}, Operand{0u}}};
     Operand insOriginal(&instruction);
     Operand movedIns(std::move(insOriginal));
     EXPECT_EQ(movedIns.m_InstructionPtr, &instruction);

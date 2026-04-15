@@ -1,5 +1,5 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -7,6 +7,7 @@
 
 #include <OperatorDefinitions.hpp>
 #include <OperatorEnum.hpp>
+#include <StringUtils.hpp>
 #include <Tensor.hpp>
 
 #include <functional>
@@ -49,7 +50,7 @@ struct TosaInput
         , type(type)
         , id(id)
         , idx(idx)
-        , bindingId(bindingId) {};
+        , bindingId(bindingId){};
 
     /// Utility constructor with default values, allowing users to construct an instance out of a
     /// tfsc::tosa::Tensor
@@ -62,7 +63,7 @@ struct TosaInput
         , type(type)
         , id(id)
         , idx(idx)
-        , bindingId(bindingId) {};
+        , bindingId(bindingId){};
 
     tfsc::tosa::Tensor GetTensor() const { return data.GetTensor(); };
     tfsc::tosa::Attribute GetAttribute() const { return data; };
@@ -81,7 +82,7 @@ struct TosaOutput
     TosaOutput(tfsc::tosa::Tensor tensor, uint32_t id = 0, uint8_t idx = 0)
         : tensor(tensor)
         , id(id)
-        , idx(idx) {};
+        , idx(idx){};
 
     tfsc::tosa::Tensor GetTensor() const { return tensor; };
 };
@@ -135,5 +136,13 @@ std::string OperatorToGraphDefinition(const TosaOperator& op,
                                       std::string inputsName = "",
                                       std::string outputsName = "",
                                       std::string attributesName = "");
+
+/// Converts a full ordered list of TosaOperators (as returned by Spirv2graphOps) into a single C/C++
+/// Graph API code block that builds the complete TOSA subgraph.
+/// graphOutputResIds: ResId numbers of the graph output tensors (from GetGraphOutputResIds), slot order.
+/// graphVarName: name of the Graph variable in the emitted code.
+std::string GraphToString(const std::vector<TosaOperator>& ops,
+                          const std::vector<uint32_t>& graphOutputResIds,
+                          const std::string& graphVarName = "graph");
 
 } // namespace tosaregen

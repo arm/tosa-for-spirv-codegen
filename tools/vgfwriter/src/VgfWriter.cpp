@@ -1,10 +1,10 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
-#include <spirv/Module.hpp>
 #include <TosaForSpirvCodegen.hpp>
+#include <spirv/Module.hpp>
 
 #include <vgf/encoder.hpp>
 #include <vgf/vulkan_helpers.generated.hpp>
@@ -21,7 +21,7 @@ std::vector<int64_t> ExtractShapeFromTensor(const spirv::Instruction* tensorInst
 {
     const auto tensorShape = tensorInstruction->m_Operands[3].m_InstructionPtr;
 
-    if (tensorShape->m_Opcode == spv::OpConstantCompositeReplicateEXT)
+    if (tensorShape->m_Opcode == spv::Op::OpConstantCompositeReplicateEXT)
     {
         const unsigned int value = tensorShape->m_Operands[2].m_InstructionPtr->m_Operands[2].m_LiteralWord;
         const auto array = tensorShape->m_Operands[0].m_InstructionPtr;
@@ -46,8 +46,8 @@ static std::string GetVulkanFormatFromTensor(const spirv::Instruction* tensorIns
     const uint32_t rank = typeInstruction->m_Operands[1].m_LiteralWord;
     switch (dataType)
     {
-        case OpTypeBool: return "VK_FORMAT_R8_BOOL_ARM";
-        case OpTypeInt:
+        case Op::OpTypeBool: return "VK_FORMAT_R8_BOOL_ARM";
+        case Op::OpTypeInt:
             switch (rank)
             {
                 case 8u: return "VK_FORMAT_R8_SINT";
@@ -56,7 +56,7 @@ static std::string GetVulkanFormatFromTensor(const spirv::Instruction* tensorIns
                 case 64u: return "VK_FORMAT_R64_SINT";
                 default:;
             }
-        case OpTypeFloat:
+        case Op::OpTypeFloat:
         {
             switch (rank)
             {
@@ -74,7 +74,7 @@ std::vector<mlsdk::vgflib::ConstantRef> CollectConstants(mlsdk::vgflib::Encoder&
                                                          std::vector<std::pair<const void*, size_t>> dataVector)
 {
     std::vector<mlsdk::vgflib::ConstantRef> constantRefs;
-    auto [constantsBegin, constantsEnd] = module.GetInstructionsOfType(spv::OpGraphConstantARM);
+    auto [constantsBegin, constantsEnd] = module.GetInstructionsOfType(spv::Op::OpGraphConstantARM);
 
     auto constantData = dataVector.begin();
     for (auto it = constantsBegin; it != constantsEnd; ++it, ++constantData)
@@ -125,20 +125,20 @@ void WriteVGF(std::shared_ptr<spirv::Module>& module,
     const std::string resourceType = "VK_DESCRIPTOR_TYPE_TENSOR_ARM";
 
     std::unordered_map<const spirv::Instruction*, unsigned int> bindingMap;
-    auto [decorateBegin, decorateEnd] = module->GetInstructionsOfType(spv::OpDecorate);
+    auto [decorateBegin, decorateEnd] = module->GetInstructionsOfType(spv::Op::OpDecorate);
     for (auto it = decorateBegin; it != decorateEnd; ++it)
     {
-        if (it->m_Operands[1].m_LiteralWord != spv::DecorationBinding)
+        if (it->m_Operands[1].m_LiteralWord != static_cast<uint32_t>(spv::Decoration::DecorationBinding))
             continue;
 
         const auto opVariable = it->m_Operands[0].m_InstructionPtr;
         bindingMap.emplace(opVariable, it->m_Operands[2].m_LiteralWord);
     }
 
-    auto graphType = module->GetInstructionsOfType(spv::OpTypeGraphARM).first;
+    auto graphType = module->GetInstructionsOfType(spv::Op::OpTypeGraphARM).first;
     const auto inputSize = graphType->m_Operands[1].m_LiteralWord;
 
-    auto graphEntryPointInstruction = module->GetInstructionsOfType(spv::OpGraphEntryPointARM).first;
+    auto graphEntryPointInstruction = module->GetInstructionsOfType(spv::Op::OpGraphEntryPointARM).first;
     const auto& entryPoints = graphEntryPointInstruction->m_Operands;
 
     auto inputBegin = entryPoints.begin() + 2;

@@ -1,242 +1,109 @@
 //
-// Copyright © 2024-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2024-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
+#include <InstructionPlacement.hpp>
 #include <Module.hpp>
-#include <algorithm>
-#include <iostream>
 #include <TosaForSpirvCodegen.hpp>
+#include <TosaInstructionOrderingPolicy.hpp>
 
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
 #include <functional>
 #include <memory>
-#include <ostream>
-#include <unordered_set>
-
-namespace tfsc::spirv
-{
-class Module;
-}
+#include <set>
+#include <string>
+#include <vector>
 
 namespace tfsc
 {
 using namespace spv;
 using namespace spirv;
 
+// C++17 doesn't support enum using declarations; use fully qualified enum values directly.
+
+bool IsError(const Instruction* resId) { return resId != nullptr && resId->GetOpCode() == OpError; }
+
+TFSCError CheckError(const Instruction* resId)
+{
+    if (!IsError(resId))
+    {
+        return TFSCError::Success;
+    }
+    return static_cast<TFSCError>(resId->m_Operands[0].m_LiteralWord);
+}
+
+std::string GetErrorMsg(const Instruction* resId)
+{
+    if (!IsError(resId))
+    {
+        return {};
+    }
+    if (resId->m_Operands.size() > 1 && resId->m_Operands[1].m_Type == LITERAL_STRING)
+    {
+        return *resId->m_Operands[1].m_LiteralStr;
+    }
+    return {};
+}
+
 std::shared_ptr<Module> CreateModule(TOSAVersion version)
 {
-    auto module = std::make_unique<Module>();
+    static_cast<void>(version); // Reserved for future version-specific configuration
 
-    module->EmplaceInstruction(OpCapability, {Operand{CapabilityVulkanMemoryModel}});
-    module->EmplaceInstruction(OpCapability, {Operand{CapabilityShader}});
-    module->EmplaceInstruction(OpCapability, {Operand{CapabilityInt8}});
-    module->EmplaceInstruction(OpCapability, {Operand{CapabilityInt16}});
-    module->EmplaceInstruction(OpCapability, {Operand{CapabilityInt64}});
-    module->EmplaceInstruction(OpCapability, {Operand{CapabilityFloat16}});
-    module->EmplaceInstruction(OpCapability, {Operand{CapabilityGraphARM}});
-    module->EmplaceInstruction(OpCapability, {Operand{CapabilityTensorsARM}});
-    module->EmplaceInstruction(OpCapability, {Operand{CapabilityReplicatedCompositesEXT}});
+    auto module = std::make_shared<Module>(TosaInstructionOrderingPolicy{});
 
-    module->EmplaceInstruction(OpExtension, {Operand{"SPV_ARM_graph"}});
-    module->EmplaceInstruction(OpExtension, {Operand{"SPV_ARM_tensors"}});
-    module->EmplaceInstruction(OpExtension, {Operand{"SPV_EXT_replicated_composites"}});
+    // Capabilities
+    constexpr uint32_t capabilities[] = {
+        static_cast<uint32_t>(Capability::CapabilityVulkanMemoryModel),
+        static_cast<uint32_t>(Capability::CapabilityShader),
+        static_cast<uint32_t>(Capability::CapabilityInt8),
+        static_cast<uint32_t>(Capability::CapabilityInt16),
+        static_cast<uint32_t>(Capability::CapabilityInt64),
+        static_cast<uint32_t>(Capability::CapabilityFloat16),
+        static_cast<uint32_t>(Capability::CapabilityGraphARM),
+        static_cast<uint32_t>(Capability::CapabilityTensorsARM),
+        static_cast<uint32_t>(Capability::CapabilityReplicatedCompositesEXT),
+    };
+    for (const auto cap : capabilities)
+    {
+        module->EmplaceInstruction(Op::OpCapability, {Operand{cap}});
+    }
+
+    // Extensions
+    constexpr const char* extensions[] = {"SPV_ARM_graph", "SPV_ARM_tensors", "SPV_EXT_replicated_composites"};
+    for (const auto* ext : extensions)
+    {
+        module->EmplaceInstruction(Op::OpExtension, {Operand{ext}});
+    }
 
     const std::string versionStr = "TOSA.001000.1";
-    module->EmplaceInstruction(OpExtInstImport, {RESID, Operand{versionStr}});
+    module->EmplaceInstruction(Op::OpExtInstImport, {RESID, Operand{versionStr}});
 
-    module->EmplaceInstruction(OpMemoryModel, {Operand(AddressingModelLogical), Operand(MemoryModelVulkan)});
+    module->EmplaceInstruction(Op::OpMemoryModel,
+                               {Operand{static_cast<uint32_t>(AddressingModel::AddressingModelLogical)},
+                                Operand{static_cast<uint32_t>(MemoryModel::MemoryModelVulkan)}});
 
     return module;
 }
 
-constexpr int32_t GetMinorVersion();
-unsigned int GetResId(const Instruction& instruction);
-void WriteOperand(const Operand& operand, std::vector<uint32_t>& binary);
-void WriteInstruction(const Instruction& instruction, std::vector<uint32_t>& binary);
-void WriteInstructionsRecursive(const Instruction* instruction,
-                                std::vector<uint32_t>& binary,
-                                std::set<unsigned int>& visitedInstructions);
-
-std::vector<uint32_t> WriteToBinary(const std::shared_ptr<Module>& module)
+namespace
 {
-    std::vector<uint32_t> binary;
-    const auto spirv = module->GetSpirvGraph();
-    std::set<unsigned int> visitedInstructions;
 
-    auto writeInstructionsOfType = [&](const Op op) {
-        const auto [begin, end] = module->GetInstructionsOfType(op);
-        for (auto it = begin; it != end; ++it)
-        {
-            WriteInstruction(*it, binary);
-            visitedInstructions.emplace(GetResId(*it));
-        }
-    };
-
-    auto writeInstructionsOfTypeRecursive = [&visitedInstructions, &module, &binary](const Op op) {
-        const auto [begin, end] = module->GetInstructionsOfType(op);
-        for (auto it = begin; it != end; ++it)
-        {
-            WriteInstructionsRecursive(&(*it), binary, visitedInstructions);
-        }
-    };
-
-    auto sortThenWriteInstructions =
-        [&](const Op opType, const std::function<bool(const Instruction& lhs, const Instruction& rhs)>& comparator) {
-            const auto [instructionBegin, instructionEnd] = module->GetInstructionsOfType(opType);
-            std::vector<Instruction> instructions{instructionBegin, instructionEnd};
-            std::sort(begin(instructions), end(instructions), comparator);
-            std::for_each(begin(instructions), end(instructions), [&](const Instruction& inst) {
-                WriteInstruction(inst, binary);
-                visitedInstructions.emplace(GetResId(inst));
-            });
-        };
-
-    // Sort a range of instructions by the given comparator and then write them
-    auto sortThenWriteInstructionsRecursive =
-        [&](const Op opType, const std::function<bool(const Instruction& lhs, const Instruction& rhs)>& comparator) {
-            const auto [instructionBegin, instructionEnd] = module->GetInstructionsOfType(opType);
-            std::vector<Instruction> instructions{instructionBegin, instructionEnd};
-            std::sort(begin(instructions), end(instructions), comparator);
-            std::for_each(begin(instructions), end(instructions), [&](const Instruction& inst) {
-                WriteInstructionsRecursive(&inst, binary, visitedInstructions);
-                visitedInstructions.emplace(GetResId(inst));
-            });
-        };
-
-    const auto sortByResId = [](const Instruction& lhs, const Instruction& rhs) {
-        return GetResId(lhs) < GetResId(rhs);
-    };
-
-    binary.push_back(MagicNumber);
-    const uint32_t version = (1 << 16) | (GetMinorVersion() << 8);
-    binary.push_back(version);
-
-    // Use the ARM vendor ID, which is 5.
-    // This is defined in SPIRV-Headers/include/spirv/spir-v.xml
-    constexpr uint32_t vendor = 5 << 16;
-    binary.push_back(vendor);
-
-    const uint32_t bound = spirv.size();
-    binary.push_back(bound);
-    // Output the schema (reserved for use and must be 0)
-    binary.push_back(0);
-
-    writeInstructionsOfType(OpCapability);
-    writeInstructionsOfType(OpExtension);
-    writeInstructionsOfType(OpExtInstImport);
-    writeInstructionsOfType(OpMemoryModel);
-
-    sortThenWriteInstructions(OpDecorate, [](const Instruction& lhs, const Instruction& rhs) {
-        return GetResId(*lhs.m_Operands[0].m_InstructionPtr) < GetResId(*rhs.m_Operands[0].m_InstructionPtr);
-    });
-
-    sortThenWriteInstructionsRecursive(OpVariable, sortByResId);
-    writeInstructionsOfTypeRecursive(OpGraphConstantARM);
-
-    const auto [inputBegin, inputEnd] = module->GetInstructionsOfType(OpGraphInputARM);
-    // Sort input operators by their ResIds
-    std::vector<Instruction> inputInstructions{inputBegin, inputEnd};
-    std::sort(begin(inputInstructions), end(inputInstructions), [](const Instruction& lhs, const Instruction& rhs) {
-        return lhs.m_Operands[2].m_InstructionPtr->m_Operands[2].m_LiteralWord <
-               rhs.m_Operands[2].m_InstructionPtr->m_Operands[2].m_LiteralWord;
-    });
-    // Resolve all dependencies of the inputs
-    for (const auto& input : inputInstructions)
-    {
-        for (const Operand& operand : input.m_Operands)
-        {
-            if (operand.m_Type == INSTRUCTION_POINTER)
-            {
-                WriteInstructionsRecursive(operand.m_InstructionPtr, binary, visitedInstructions);
-            }
-        }
-    }
-
-    // Resolve all dependencies of the tosa operators
-    const auto [tosaBegin, tosaEnd] = module->GetInstructionsOfType(OpExtInst);
-    // Sort tosa operators by their ResIds
-    std::vector<Instruction> TOSAInstructions{tosaBegin, tosaEnd};
-    std::sort(begin(TOSAInstructions), end(TOSAInstructions), [](const Instruction& lhs, const Instruction& rhs) {
-        return lhs.m_Operands[1].m_LiteralWord < rhs.m_Operands[1].m_LiteralWord;
-    });
-    for (const auto& TOSAInstruction : TOSAInstructions)
-    {
-        for (const Operand& operand : TOSAInstruction.m_Operands)
-        {
-            if (operand.m_Type == INSTRUCTION_POINTER && operand.m_InstructionPtr->m_Opcode != OpExtInst &&
-                operand.m_InstructionPtr->m_Opcode != OpCompositeExtract &&
-                operand.m_InstructionPtr->m_Opcode != OpGraphInputARM)
-            {
-                WriteInstructionsRecursive(operand.m_InstructionPtr, binary, visitedInstructions);
-            }
-        }
-    }
-
-    const auto [outputBegin, outputEnd] = module->GetInstructionsOfType(OpGraphSetOutputARM);
-    // Sort output operators by their ResIds
-    std::vector<Instruction> outputInstructions{outputBegin, outputEnd};
-    std::sort(begin(outputInstructions), end(outputInstructions), [](const Instruction& lhs, const Instruction& rhs) {
-        return lhs.m_Operands[1].m_InstructionPtr->m_Operands[2].m_LiteralWord <
-               rhs.m_Operands[1].m_InstructionPtr->m_Operands[2].m_LiteralWord;
-    });
-    // Resolve all dependencies of outputs
-    for (const auto& outputInstruction : outputInstructions)
-    {
-        for (const Operand& operand : outputInstruction.m_Operands)
-        {
-            if (operand.m_Type == INSTRUCTION_POINTER && operand.m_InstructionPtr->m_Opcode != OpExtInst &&
-                operand.m_InstructionPtr->m_Opcode != OpCompositeExtract &&
-                operand.m_InstructionPtr->m_Opcode != OpGraphSetOutputARM &&
-                operand.m_InstructionPtr->m_Opcode != OpGraphInputARM)
-            {
-                WriteInstructionsRecursive(operand.m_InstructionPtr, binary, visitedInstructions);
-            }
-        }
-    }
-
-    writeInstructionsOfType(OpTypeGraphARM);
-    writeInstructionsOfType(OpGraphEntryPointARM);
-    writeInstructionsOfType(OpGraphARM);
-
-    std::for_each(inputInstructions.begin(), inputInstructions.end(), [&](const Instruction& inst) {
-        WriteInstruction(inst, binary);
-        visitedInstructions.emplace(GetResId(inst));
-    });
-
-    std::for_each(TOSAInstructions.begin(), TOSAInstructions.end(), [&](const Instruction& inst) {
-        WriteInstruction(inst, binary);
-        visitedInstructions.emplace(GetResId(inst));
-    });
-
-    writeInstructionsOfType(OpCompositeExtract);
-    std::for_each(outputInstructions.begin(), outputInstructions.end(), [&](const Instruction& inst) {
-        WriteInstruction(inst, binary);
-        visitedInstructions.emplace(GetResId(inst));
-    });
-
-    writeInstructionsOfType(OpGraphEndARM);
-
-    for (const Instruction& ins : spirv)
-    {
-        const auto resId = GetResId(ins);
-        if (visitedInstructions.find(resId) == visitedInstructions.end())
-        {
-            std::cout << "Instruction { OPCODE : " << ins.m_Opcode << " ,RESID : " << resId << " } not written\n";
-        }
-    }
-    return binary;
-}
-
-void WriteInstruction(const Instruction& instruction, std::vector<uint32_t>& binary)
+constexpr uint32_t GetMinorVersion()
 {
-    // High 16 bit : Word Count
-    // Low 16 bit  : Opcode
-    uint32_t word = instruction.GetOpCode();
-    word |= instruction.m_WordCount << 16;
-    binary.push_back(word);
-    for (const Operand& operand : instruction.m_Operands)
+    switch (Version)
     {
-        WriteOperand(operand, binary);
+        case 0x00010000: return 0;
+        case 0x00010100: return 1;
+        case 0x00010200: return 2;
+        case 0x00010300: return 3;
+        case 0x00010400: return 4;
+        case 0x00010500: return 5;
+        case 0x00010600: return 6;
+        default: return 0; // Unreachable: Version is a compile-time constant from spirv.hpp11
     }
 }
 
@@ -246,26 +113,22 @@ void WriteOperand(const Operand& operand, std::vector<uint32_t>& binary)
     {
         case LITERAL_STRING:
         {
-            std::basic_string<char>* str = operand.m_LiteralStr;
-            std::string s = *str;
-
+            const auto* str = operand.m_LiteralStr;
             const char* data = str->c_str();
             const size_t numWords = str->size() / 4;
 
-            for (unsigned Idx = 0; Idx < numWords; Idx++)
+            for (size_t idx = 0; idx < numWords; ++idx)
             {
-                binary.push_back(*reinterpret_cast<const uint32_t*>(&data[4 * Idx]));
+                binary.push_back(*reinterpret_cast<const uint32_t*>(&data[4 * idx]));
             }
 
             const uint32_t remainder = str->size() % 4;
             uint32_t lastWord = 0;
             if (remainder)
             {
-                for (unsigned Idx = 0; Idx < remainder; Idx++)
+                for (size_t idx = 0; idx < remainder; ++idx)
                 {
-                    // This takes the remaining bytes that don't take up a full word.
-                    // Then combines it using << 8 to place them into an uint32_t.
-                    lastWord |= data[4 * numWords + Idx] << 8 * Idx;
+                    lastWord |= static_cast<uint32_t>(data[4 * numWords + idx]) << (8 * idx);
                 }
             }
 
@@ -288,6 +151,7 @@ void WriteOperand(const Operand& operand, std::vector<uint32_t>& binary)
                     break;
                 }
             }
+            break;
         }
         default:
         {
@@ -296,53 +160,201 @@ void WriteOperand(const Operand& operand, std::vector<uint32_t>& binary)
     }
 }
 
-void WriteInstructionsRecursive(const Instruction* instruction,
-                                std::vector<uint32_t>& binary,
-                                std::set<unsigned int>& visitedInstructions)
+void WriteInstruction(const Instruction& instruction, std::vector<uint32_t>& binary)
 {
-    auto resId = GetResId(*instruction);
-    if (visitedInstructions.find(resId) != visitedInstructions.end())
+    uint32_t word = static_cast<uint32_t>(instruction.GetOpCode());
+    word |= instruction.m_WordCount << 16;
+    binary.push_back(word);
+    for (const Operand& operand : instruction.m_Operands)
+    {
+        WriteOperand(operand, binary);
+    }
+}
+
+/// Iterative depth-first write of an instruction and its INSTRUCTION_POINTER
+/// dependencies.  Dependencies are emitted before the instructions that
+/// reference them.
+///
+/// Uses an explicit stack on the heap instead of the call stack, because
+/// OpExtInst chains can be as deep as the model's operator graph — too deep
+/// for small embedded stacks.
+void WriteInstructionRecursive(const Instruction& instruction,
+                               std::vector<uint32_t>& binary,
+                               std::set<unsigned int>& visited)
+{
+    // Each frame tracks the instruction and how far we've progressed through
+    // its operand list.  When all operands have been visited we emit the
+    // instruction itself (post-order).
+    struct Frame
+    {
+        const Instruction* inst;
+        size_t nextOperand; // index of the next operand to inspect
+    };
+
+    std::vector<Frame> stack;
+
+    const auto rootResId = GetResId(instruction);
+    if (visited.count(rootResId))
     {
         return;
     }
-    visitedInstructions.emplace(resId);
-    for (const Operand& operand : instruction->m_Operands)
+    visited.emplace(rootResId);
+    stack.push_back({&instruction, 0});
+
+    while (!stack.empty())
     {
-        if (operand.m_Type == INSTRUCTION_POINTER)
+        Frame& frame = stack.back();
+        const auto& operands = frame.inst->m_Operands;
+
+        // Look for the next INSTRUCTION_POINTER operand that hasn't been
+        // visited yet.  If we find one, push it and come back later.
+        bool pushedChild = false;
+        while (frame.nextOperand < operands.size())
         {
-            WriteInstructionsRecursive(operand.m_InstructionPtr, binary, visitedInstructions);
+            const Operand& op = operands[frame.nextOperand];
+            ++frame.nextOperand;
+
+            if (op.m_Type == INSTRUCTION_POINTER)
+            {
+                const auto childResId = GetResId(*op.m_InstructionPtr);
+                if (visited.find(childResId) == visited.end())
+                {
+                    visited.emplace(childResId);
+                    stack.push_back({op.m_InstructionPtr, 0});
+                    pushedChild = true;
+                    break;
+                }
+            }
+        }
+
+        if (!pushedChild)
+        {
+            // All dependencies have been written — emit this instruction.
+            WriteInstruction(*frame.inst, binary);
+            stack.pop_back();
         }
     }
-    WriteInstruction(*instruction, binary);
 }
 
-unsigned int GetResId(const Instruction& instruction)
+} // anonymous namespace
+
+std::vector<uint32_t> WriteToBinary(const std::shared_ptr<Module>& module)
 {
-    for (const auto& operand : instruction.m_Operands)
+    // Check for error instructions before writing anything.
+    const auto& spirv = module->GetSpirvGraph();
+    const auto errors = module->GetInstructionsOfType(OpError);
+    if (errors.first != errors.second)
     {
-        if (operand.m_Type == RES_ID)
+        return {};
+    }
+
+    std::vector<uint32_t> binary;
+    const auto& getPlacement = module->GetPlacementQuery();
+    std::set<unsigned int> visited;
+
+    // --- Header ---
+    binary.push_back(static_cast<uint32_t>(MagicNumber));
+    const uint32_t version = (1 << 16) | (GetMinorVersion() << 8);
+    binary.push_back(version);
+
+    // Use the ARM vendor ID, which is 5.
+    // This is defined in SPIRV-Headers/include/spirv/spir-v.xml
+    constexpr uint32_t vendor = 5 << 16;
+    binary.push_back(vendor);
+
+    uint32_t bound = 1;
+    for (const Instruction& inst : spirv)
+    {
+        const auto resId = GetResId(inst);
+        if (resId >= bound)
         {
-            return operand.m_LiteralWord;
+            bound = resId + 1;
         }
     }
-    return 0;
+    binary.push_back(bound);
+    // Output the schema (reserved for use and must be 0)
+    binary.push_back(0);
+
+    // --- Emit instructions ---
+    // The multiset is already sorted by the ordering policy (segment →
+    // segmentOrder → custom → operands). We walk it front-to-back, grouping
+    // contiguous runs of the same opcode. For each group we consult the
+    // placement flags to decide how to emit:
+    // how to emit:
+    //
+    //   RecursiveWrite  — emit via WriteInstructionRecursive, which depth-first
+    //                     writes any INSTRUCTION_POINTER dependencies before the
+    //                     instruction itself.  Already-visited dependencies are
+    //                     skipped, so consumer instructions that appear later
+    //                     will find their deps already in the binary.
+    //   SortByResId     — re-sort the group by result-id before emitting, since
+    //                     result-ids are only assigned at insertion time and the
+    //                     ordering policy cannot sort by them.
+    //   (default)       — write directly, skip if already visited.
+
+    auto it = spirv.begin();
+    while (it != spirv.end())
+    {
+        const auto opcode = it->GetOpCode();
+        const auto placement = getPlacement(opcode);
+
+        // Find the end of this opcode's contiguous run
+        auto groupEnd = it;
+        while (groupEnd != spirv.end() && groupEnd->GetOpCode() == opcode)
+        {
+            ++groupEnd;
+        }
+
+        // Collect the group into a vector so we can optionally re-sort
+        std::vector<const Instruction*> group;
+        for (auto gi = it; gi != groupEnd; ++gi)
+        {
+            group.push_back(&(*gi));
+        }
+
+        // SortByResId: re-order this group by assigned result-id
+        if (placement.flags & EmissionFlags::SortByResId)
+        {
+            std::sort(group.begin(), group.end(), [](const Instruction* lhs, const Instruction* rhs) {
+                return GetResId(*lhs) < GetResId(*rhs);
+            });
+        }
+
+        for (const Instruction* inst : group)
+        {
+            if (placement.flags & EmissionFlags::RecursiveWrite)
+            {
+                const auto resId = GetResId(*inst);
+                // RecursiveWrite instructions without a result-id are only
+                // emitted when pulled in as a dependency of another instruction.
+                // If nothing references them, they are dead code and are dropped.
+                if (resId == 0)
+                {
+                    continue;
+                }
+                WriteInstructionRecursive(*inst, binary, visited);
+                visited.emplace(resId);
+                continue;
+            }
+
+            const auto resId = GetResId(*inst);
+            if (resId == 0)
+            {
+                // Instructions without a result-id (e.g. OpCapability, OpMemoryModel)
+                WriteInstruction(*inst, binary);
+                continue;
+            }
+            if (visited.find(resId) == visited.end())
+            {
+                WriteInstruction(*inst, binary);
+                visited.emplace(resId);
+            }
+        }
+
+        it = groupEnd;
+    }
+
+    return binary;
 }
 
-constexpr int32_t GetMinorVersion()
-{
-    switch (Version)
-    {
-        case 0x00010000: return 0; break;
-        case 0x00010100: return 1; break;
-        case 0x00010200: return 2; break;
-        case 0x00010300: return 3; break;
-        case 0x00010400: return 4; break;
-        case 0x00010500: return 5; break;
-        case 0x00010600: return 6; break;
-        default:
-            std::cerr << "WriteHeader(): Unsupported SPIR-V version." << std::endl;
-            return -1;
-            break;
-    }
-}
 } // namespace tfsc

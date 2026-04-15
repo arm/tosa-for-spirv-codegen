@@ -1,5 +1,5 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -10,6 +10,7 @@
 #include <Operand.hpp>
 #include <OperatorDefinitions.hpp>
 #include <OperatorEnum.hpp>
+#include <StringUtils.hpp>
 #include <Tensor.hpp>
 
 #include <spirv/unified1/spirv.hpp>

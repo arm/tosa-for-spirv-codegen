@@ -1,5 +1,5 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -15,30 +15,30 @@ static const std::string simpleRescale = SPIRV_HEADER +
                OpDecorate %11 DescriptorSet 0
                OpDecorate %27 DescriptorSet 0
                OpDecorate %27 Binding 1
+       %bool = OpTypeBool
       %uchar = OpTypeInt 8 0
        %uint = OpTypeInt 32 0
      %uint_4 = OpConstant %uint 4
 %_arr_uint_uint_4 = OpTypeArray %uint %uint_4
      %uint_1 = OpConstant %uint 1
+%_arr_uint_uint_1 = OpTypeArray %uint %uint_1
           %8 = OpConstantComposite %_arr_uint_uint_4 %uint_1 %uint_1 %uint_4 %uint_4
           %9 = OpTypeTensorARM %uchar %uint_4 %8
 %_ptr_UniformConstant_9 = OpTypePointer UniformConstant %9
-         %11 = OpVariable %_ptr_UniformConstant_9 UniformConstant
-         %27 = OpVariable %_ptr_UniformConstant_9 UniformConstant
-%_arr_uint_uint_1 = OpTypeArray %uint %uint_1
     %uint_18 = OpConstant %uint 18
          %15 = OpConstantComposite %_arr_uint_uint_1 %uint_18
          %16 = OpTypeTensorARM %uint %uint_1 %15
-         %17 = OpGraphConstantARM %16 0
          %18 = OpTypeTensorARM %uchar %uint_1 %15
-         %19 = OpGraphConstantARM %18 1
-     %uint_0 = OpConstant %uint 0
-       %bool = OpTypeBool
-       %true = OpConstantTrue %bool
          %20 = OpConstantComposite %_arr_uint_uint_1 %uint_1
          %21 = OpTypeTensorARM %uchar %uint_1 %20
+       %true = OpConstantTrue %bool
+     %uint_0 = OpConstant %uint 0
     %uchar_1 = OpConstant %uchar 1
          %23 = OpConstantComposite %21 %uchar_1
+         %11 = OpVariable %_ptr_UniformConstant_9 UniformConstant
+         %27 = OpVariable %_ptr_UniformConstant_9 UniformConstant
+         %17 = OpGraphConstantARM %16 0
+         %19 = OpGraphConstantARM %18 1
          %28 = OpTypeGraphARM 1 %9 %9
                OpGraphEntryPointARM %29 "main" %11 %27
          %29 = OpGraphARM %28

@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -40,7 +40,7 @@ inline std::vector<uint32_t> ConvertToUint32(const std::vector<uint8_t>& input, 
 {
     unsigned int paddingBytes = 0;
     unsigned int stepSize = 1;
-    auto increment = 4;
+    size_t increment = 4;
     switch (tensor.GetDataType())
     {
         case DataType::bool_t:

@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -24,7 +24,7 @@ std::shared_ptr<tfsc::spirv::Module> LoadSPIRVDisassembly(const std::string &tex
 
 inline unsigned int GetInstructionCount(const std::string &spirvString)
 {
-    return std::count(spirvString.begin(), spirvString.end(), '\n');
+    return static_cast<unsigned int>(std::count(spirvString.begin(), spirvString.end(), '\n'));
 }
 
 } // namespace testutils

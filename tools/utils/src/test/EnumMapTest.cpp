@@ -1,5 +1,5 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -188,5 +188,20 @@ TEST(SpvUtilsTest, GetResId)
     using namespace tfsc::spirv;
     Instruction instr;
     instr.m_Operands.emplace_back(123, RES_ID);
-    EXPECT_EQ(GetResId(instr), 123);
+    EXPECT_EQ(::GetResId(instr), 123);
+}
+
+TEST(SpvUtilsTest, GetResIdReturnsZeroWhenInstructionHasNoResultId)
+{
+    using namespace tfsc::spirv;
+    Instruction instr;
+    instr.m_Operands.emplace_back(123, LITERAL_WORD);
+    EXPECT_EQ(::GetResId(instr), 0U);
+}
+
+TEST(SpvUtilsTest, GetResultIdPositionSupportsAdditionalOpcodes)
+{
+    EXPECT_EQ(GetResultIdPosition(spv::Op::OpExtInstImport), 0U);
+    EXPECT_EQ(GetResultIdPosition(spv::Op::OpGraphConstantARM), 1U);
+    EXPECT_THROW(GetResultIdPosition(spv::Op::OpGraphSetOutputARM), std::runtime_error);
 }

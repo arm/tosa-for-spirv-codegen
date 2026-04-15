@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -97,22 +97,10 @@ class Tensor
     /// @return unsigned int for number of elements in Tensor
     unsigned int GetNumElements() const
     {
-        return std::accumulate(std::begin(m_Shape), std::end(m_Shape), 1, std::multiplies<>());
+        return std::accumulate(std::begin(m_Shape), std::end(m_Shape), 1u, std::multiplies<>());
     }
 
-    bool operator==(const Tensor& other) const
-    {
-        if (this->m_DataType != other.m_DataType)
-            return false;
-        if (this->m_Shape.size() != other.m_Shape.size())
-            return false;
-        for (size_t dimIdx = 0; dimIdx < this->m_Shape.size(); ++dimIdx)
-        {
-            if (this->m_Shape[dimIdx] != other.m_Shape[dimIdx])
-                return false;
-        }
-        return true;
-    }
+    bool operator==(const Tensor& other) const { return m_DataType == other.m_DataType && m_Shape == other.m_Shape; }
 
     bool operator!=(const Tensor& other) const { return !(*this == other); }
 
@@ -126,7 +114,10 @@ template <typename T> DataType GetDataType();
 template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 void CastAndEmplace(T val, DataType, std::vector<uint32_t>& attributeData)
 {
-    attributeData.emplace_back(*reinterpret_cast<uint32_t*>(&val));
+    static_assert(sizeof(T) <= sizeof(uint32_t), "Floating type must fit in uint32_t");
+    uint32_t bits = 0;
+    std::memcpy(&bits, &val, sizeof(val));
+    attributeData.emplace_back(bits);
 }
 
 template <typename T, std::enable_if_t<(std::is_integral_v<T> && sizeof(T) == 8), bool> = true>
@@ -186,27 +177,15 @@ class Attribute
               std::enable_if_t<std::is_arithmetic_v<std::decay_t<T>>, bool> = true>
     Attribute(std::initializer_list<T> data, const DataType dataType = DT, const Tensor::TensorShape& shape = {})
         : Attribute(std::vector(data), dataType, shape)
-        {}
-
-    explicit Attribute(const ResId resId)
-        : m_ResId(resId) {};
+    {
+    }
 
     const std::vector<uint32_t>& GetData() const { return m_AttributeData; }
     Tensor GetTensor() const { return m_Tensor; }
-    ResId GetResId() const { return m_ResId; }
 
     bool operator==(const Attribute& other) const
     {
-        if (this->m_Tensor != other.m_Tensor)
-            return false;
-        if (this->m_AttributeData.size() != other.m_AttributeData.size())
-            return false;
-        for (size_t dataIdx = 0; dataIdx < this->m_AttributeData.size(); ++dataIdx)
-        {
-            if (this->m_AttributeData[dataIdx] != other.m_AttributeData[dataIdx])
-                return false;
-        }
-        return true;
+        return m_Tensor == other.m_Tensor && m_AttributeData == other.m_AttributeData;
     }
 
     bool operator!=(const Attribute& other) const { return !(*this == other); }
@@ -214,7 +193,6 @@ class Attribute
     private:
     Tensor m_Tensor;
     std::vector<uint32_t> m_AttributeData;
-    ResId m_ResId = nullptr;
 };
 
 template <> constexpr DataType GetDataType<int64_t>() { return DataType::int48_t; }

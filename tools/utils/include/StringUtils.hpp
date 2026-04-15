@@ -1,12 +1,13 @@
 
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
 #pragma once
 
 #include <Instruction.hpp>
+#include <OperatorEnum.hpp>
 
 #include <cstddef>
 #include <string>
@@ -49,3 +50,13 @@ inline size_t GetLineWidth(const std::string& s)
     return (newline == std::string::npos) ? s.size() : newline;
 }
 } // namespace testutils
+
+namespace tfsc::tosa
+{
+std::string GetOperatorName(OperatorEnum op);
+} // namespace tfsc::tosa
+
+namespace tfsc::tosa
+{
+std::string GetOperatorName(OperatorEnum op);
+} // namespace tfsc::tosa

@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -62,7 +62,7 @@ ResId TosaSerializationParser::AddExternalConstant(Graph& graph,
     return constantResId;
 }
 
-ResId TosaSerializationParser::GetInputTensorResId(Graph& graph, const std::string& inputName)
+ResId TosaSerializationParser::GetInputTensorResId(Graph& /*graph*/, const std::string& inputName)
 {
     const auto it = m_OpNameResIdMap.find(inputName);
     if (it == m_OpNameResIdMap.end())

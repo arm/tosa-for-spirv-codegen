@@ -3,33 +3,52 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-find_package(SPIRV-Tools CONFIG QUIET)
-
 set(SPV_TOOLS_TGT "")
-if(SPIRV-Tools_FOUND)
-    foreach(c IN ITEMS
-            SPIRV-Tools::SPIRV-Tools
-            SPIRV-Tools::SPIRV-Tools-static
-            SPIRV-Tools
-            SPIRV-Tools-static)
-        if(TARGET ${c})
-            set(SPV_TOOLS_TGT ${c})
-            break()
-        endif()
-    endforeach()
+set(_SPV_HINTS
+        "$ENV{SpirvToolsInstall}/lib"
+        "${SPIRV_TOOLS_BUILD_PATH}"
+        "${SPIRV_TOOLS_BUILD_PATH}/source")
+
+# Prefer an explicitly-provided or in-tree SPIRV-Tools build. This avoids
+# accidentally picking host libraries during cross-compiles.
+find_library(SPV_TOOLS_LIB
+        NAMES libSPIRV-Tools.a SPIRV-Tools SPIRV-Tools-static
+        HINTS ${_SPV_HINTS}
+        NO_DEFAULT_PATH
+        NO_CMAKE_FIND_ROOT_PATH)
+if(SPV_TOOLS_LIB)
+    set(SPV_TOOLS_TGT "${SPV_TOOLS_LIB}")
 endif()
 
-if(NOT SPV_TOOLS_TGT)
-    set(_SPV_HINTS
-            "$ENV{SpirvToolsInstall}/lib"
-            "${CMAKE_PREFIX_PATH}/lib"
-            "${CMAKE_INSTALL_PREFIX}/lib"
-            "${SPIRV_TOOLS_BUILD_PATH}"
-            "${SPIRV_TOOLS_BUILD_PATH}/source")
-    find_library(SPV_TOOLS_LIB NAMES SPIRV-Tools SPIRV-Tools-static HINTS ${_SPV_HINTS})
-    if(SPV_TOOLS_LIB)
-        set(SPV_TOOLS_TGT "${SPV_TOOLS_LIB}")
+if(NOT SPV_TOOLS_TGT AND NOT CMAKE_CROSSCOMPILING)
+    find_package(SPIRV-Tools CONFIG QUIET)
+    if(SPIRV-Tools_FOUND)
+        foreach(c IN ITEMS
+                SPIRV-Tools::SPIRV-Tools
+                SPIRV-Tools::SPIRV-Tools-static
+                SPIRV-Tools
+                SPIRV-Tools-static)
+            if(TARGET ${c})
+                set(SPV_TOOLS_TGT ${c})
+                break()
+            endif()
+        endforeach()
     endif()
+
+    if(NOT SPV_TOOLS_TGT)
+        find_library(SPV_TOOLS_LIB
+                NAMES libSPIRV-Tools.a SPIRV-Tools SPIRV-Tools-static
+                HINTS "$ENV{SpirvToolsInstall}/lib" "${CMAKE_PREFIX_PATH}/lib" "${CMAKE_INSTALL_PREFIX}/lib")
+        if(SPV_TOOLS_LIB)
+            set(SPV_TOOLS_TGT "${SPV_TOOLS_LIB}")
+        endif()
+    endif()
+endif()
+
+if(SPV_TOOLS_TGT)
+    message(STATUS "SPIRV-Tools library located at: ${SPV_TOOLS_TGT}")
+else()
+    message(WARNING "SPIRV-Tools library not found. Targets using AssemblyUtils may fail to link.")
 endif()
 
 set(BUILD_SHARED_LIBS OFF)
@@ -48,7 +67,7 @@ target_include_directories(utils PUBLIC src)
 target_include_directories(utils PRIVATE ${TFSC_ROOT}/src)
 target_include_directories(utils PUBLIC ${SPIRV_HEADERS_SOURCE_PATH}/include)
 target_include_directories(utils PUBLIC ${SPIRV_HEADERS_SOURCE_PATH})
-target_include_directories(utils PUBLIC ${GOOGLETEST_PATH}/googletest/include)
+target_include_directories(utils SYSTEM PUBLIC ${GOOGLETEST_PATH}/googletest/include)
 
 target_link_libraries(utils PUBLIC
                       tosa_for_spirv_codegen

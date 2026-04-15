@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -17,7 +17,7 @@ void CheckDataType(const spirv::Instruction* instr, tosa::DataType expectedDataT
     const auto& operands = instr->m_Operands;
     switch (instr->GetOpCode())
     {
-        case (spv::OpTypeFloat):
+        case (spv::Op::OpTypeFloat):
         {
             if (operands.size() != 3 && operands.size() != 2)
             {
@@ -26,7 +26,7 @@ void CheckDataType(const spirv::Instruction* instr, tosa::DataType expectedDataT
             }
             break;
         }
-        case (spv::OpTypeInt):
+        case (spv::Op::OpTypeInt):
         {
             if (operands.size() != 3)
             {
@@ -34,7 +34,7 @@ void CheckDataType(const spirv::Instruction* instr, tosa::DataType expectedDataT
             }
             break;
         }
-        case (spv::OpTypeBool):
+        case (spv::Op::OpTypeBool):
         {
             if (operands.size() != 1)
             {
@@ -42,7 +42,9 @@ void CheckDataType(const spirv::Instruction* instr, tosa::DataType expectedDataT
             }
             break;
         }
-        default: oss << "CheckDataType expected OpTypeInt/Float/Bool, but got: " << instr->GetOpCode();
+        default:
+            oss << "CheckDataType expected OpTypeInt/Float/Bool, but got: "
+                << static_cast<unsigned>(instr->GetOpCode());
     }
 
     if (!oss.str().empty())
@@ -56,26 +58,26 @@ void CheckDataType(const spirv::Instruction* instr, tosa::DataType expectedDataT
             case tosa::DataType::int4_t:
             case tosa::DataType::int8_t:
             case tosa::DataType::uint8_t:
-                return instruction->m_Opcode == spv::OpTypeInt && instruction->m_Operands[1].m_LiteralWord == 8 &&
+                return instruction->m_Opcode == spv::Op::OpTypeInt && instruction->m_Operands[1].m_LiteralWord == 8 &&
                        instruction->m_Operands[2].m_LiteralWord == 0;
             case tosa::DataType::int16_t:
             case tosa::DataType::uint16_t:
-                return instruction->m_Opcode == spv::OpTypeInt && instruction->m_Operands[1].m_LiteralWord == 16 &&
+                return instruction->m_Opcode == spv::Op::OpTypeInt && instruction->m_Operands[1].m_LiteralWord == 16 &&
                        instruction->m_Operands[2].m_LiteralWord == 0;
             case tosa::DataType::int32_t:
             case tosa::DataType::uint32_t:
-                return instruction->m_Opcode == spv::OpTypeInt && instruction->m_Operands[1].m_LiteralWord == 32 &&
+                return instruction->m_Opcode == spv::Op::OpTypeInt && instruction->m_Operands[1].m_LiteralWord == 32 &&
                        instruction->m_Operands[2].m_LiteralWord == 0;
             case tosa::DataType::int48_t:
-                return instruction->m_Opcode == spv::OpTypeInt && instruction->m_Operands[1].m_LiteralWord == 64 &&
+                return instruction->m_Opcode == spv::Op::OpTypeInt && instruction->m_Operands[1].m_LiteralWord == 64 &&
                        instruction->m_Operands[2].m_LiteralWord == 0;
             case tosa::DataType::float16_t:
-                return instruction->m_Opcode == spv::OpTypeFloat && instruction->m_Operands[1].m_LiteralWord == 16;
+                return instruction->m_Opcode == spv::Op::OpTypeFloat && instruction->m_Operands[1].m_LiteralWord == 16;
             case tosa::DataType::float32_t:
-                return instruction->m_Opcode == spv::OpTypeFloat && instruction->m_Operands[1].m_LiteralWord == 32;
+                return instruction->m_Opcode == spv::Op::OpTypeFloat && instruction->m_Operands[1].m_LiteralWord == 32;
             case tosa::DataType::bfloat16_t:
-                return instruction->m_Opcode == spv::OpTypeFloat && instruction->m_Operands[1].m_LiteralWord == 16;
-            case tosa::DataType::bool_t: return instruction->m_Opcode == spv::OpTypeBool;
+                return instruction->m_Opcode == spv::Op::OpTypeFloat && instruction->m_Operands[1].m_LiteralWord == 16;
+            case tosa::DataType::bool_t: return instruction->m_Opcode == spv::Op::OpTypeBool;
             default: throw std::invalid_argument("Unhandled DataType in validation");
         }
     };
@@ -85,7 +87,7 @@ void CheckDataType(const spirv::Instruction* instr, tosa::DataType expectedDataT
         std::ostringstream oss;
         oss << "Expected type does not match actual SPIR-V type.\n"
             << "  Expected: " << static_cast<int>(expectedDataType) << "\n"
-            << "  Got Op:   " << static_cast<int>(instr->m_Opcode);
+            << "  Got Op:   " << static_cast<unsigned>(instr->m_Opcode);
         if (operands.size() == 2)
             oss << ", width=" << instr->m_Operands[1].m_LiteralWord;
         if (operands.size() == 3)
@@ -119,13 +121,13 @@ void CheckConstant(const spirv::Instruction* instruction,
     const bool isInt48 = (expectedDataType == tosa::DataType::int48_t);
 
     // ---- Operand count checks by opcode/type ----
-    if (opcode == spv::OpConstantTrue || opcode == spv::OpConstantFalse)
+    if (opcode == spv::Op::OpConstantTrue || opcode == spv::Op::OpConstantFalse)
     {
         // Boolean constants: ResultType, ResultId (no literal words)
         if (!isBool)
         {
             std::ostringstream oss;
-            oss << "Boolean constant with non-boolean expected type. OpCode=" << opcode;
+            oss << "Boolean constant with non-boolean expected type. OpCode=" << static_cast<unsigned>(opcode);
             throw std::invalid_argument(oss.str());
         }
         if (instruction->m_Operands.size() != 2u)
@@ -133,7 +135,7 @@ void CheckConstant(const spirv::Instruction* instruction,
             throw std::invalid_argument("Bool Constant must have 2 operands");
         }
     }
-    else if (opcode == spv::OpConstant)
+    else if (opcode == spv::Op::OpConstant)
     {
         // Integer constants (including int48_t)
         const std::size_t expectedOperands = isInt48 ? 4u : 3u;
@@ -141,7 +143,7 @@ void CheckConstant(const spirv::Instruction* instruction,
         {
             if (!isInt48 && instruction->m_Operands.size() != 3u)
             {
-                std::cout << "instruction->GetOpCode(): " << opcode;
+                std::cout << "instruction->GetOpCode(): " << static_cast<unsigned>(opcode);
                 throw std::invalid_argument("Int DataType must have 3 operands");
             }
             if (isInt48 && instruction->m_Operands.size() != 4u)
@@ -153,7 +155,7 @@ void CheckConstant(const spirv::Instruction* instruction,
     else
     {
         std::ostringstream oss;
-        oss << "Unsupported opcode in CheckConstant: " << opcode;
+        oss << "Unsupported opcode in CheckConstant: " << static_cast<unsigned>(opcode);
         throw std::invalid_argument(oss.str());
     }
 
@@ -163,19 +165,19 @@ void CheckConstant(const spirv::Instruction* instruction,
         instruction->m_Operands[1].m_Type != spirv::RES_ID)
     {
         std::ostringstream oss;
-        oss << "Invalid Constant Data (common operands). OpCode=" << opcode
+        oss << "Invalid Constant Data (common operands). OpCode=" << static_cast<unsigned>(opcode)
             << ", Operand[0] m_Type=" << instruction->m_Operands[0].m_Type
             << ", Operand[1] m_Type=" << instruction->m_Operands[1].m_Type;
         throw std::invalid_argument(oss.str());
     }
 
-    if (opcode == spv::OpConstant)
+    if (opcode == spv::Op::OpConstant)
     {
         if (instruction->m_Operands[2].m_Type != spirv::LITERAL_WORD ||
             (isInt48 && instruction->m_Operands[3].m_Type != spirv::LITERAL_WORD))
         {
             std::ostringstream oss;
-            oss << "Invalid Constant Data (literal operands). OpCode=" << opcode
+            oss << "Invalid Constant Data (literal operands). OpCode=" << static_cast<unsigned>(opcode)
                 << ", Operand[2] m_Type=" << instruction->m_Operands[2].m_Type;
             if (isInt48)
                 oss << ", Operand[3] m_Type=" << instruction->m_Operands[3].m_Type;
@@ -188,7 +190,7 @@ void CheckConstant(const spirv::Instruction* instruction,
     CheckResID(instruction->m_Operands[1]);
 
     // ---- Value checks ----
-    if (opcode == spv::OpConstant)
+    if (opcode == spv::Op::OpConstant)
     {
         if (expectedValue0.has_value() && instruction->m_Operands[2].m_LiteralWord != expectedValue0.value())
         {
@@ -210,7 +212,7 @@ void CheckConstant(const spirv::Instruction* instruction,
     else
     {
         // Boolean constants; allow expectedValue0/1 (0=false, nonzero=true)
-        const bool actual = (opcode == spv::OpConstantTrue);
+        const bool actual = (opcode == spv::Op::OpConstantTrue);
 
         if (expectedValue0.has_value())
         {
@@ -243,11 +245,11 @@ void CheckConstantComposite(const spirv::Instruction* instruction,
                             tosa::DataType expectedCompositeType)
 {
     const auto opcode = instruction->GetOpCode();
-    if (opcode != spv::OpConstantComposite && opcode != spv::OpConstantCompositeReplicateEXT &&
-        opcode != spv::OpConstantNull)
+    if (opcode != spv::Op::OpConstantComposite && opcode != spv::Op::OpConstantCompositeReplicateEXT &&
+        opcode != spv::Op::OpConstantNull)
     {
         std::ostringstream oss;
-        oss << "Unexpected opcode for constant composite: " << opcode;
+        oss << "Unexpected opcode for constant composite: " << static_cast<unsigned>(opcode);
         throw std::invalid_argument(oss.str());
     }
 
@@ -261,7 +263,8 @@ void CheckConstantComposite(const spirv::Instruction* instruction,
 
     const spirv::Instruction* tensorTypeInstr = typeOp.m_InstructionPtr;
 
-    if ((tensorTypeInstr->GetOpCode() == spv::OpTypeTensorARM || tensorTypeInstr->GetOpCode() == spv::OpTypeArray) &&
+    if ((tensorTypeInstr->GetOpCode() == spv::Op::OpTypeTensorARM ||
+         tensorTypeInstr->GetOpCode() == spv::Op::OpTypeArray) &&
         tensorTypeInstr->m_Operands[1].m_Type == spirv::INSTRUCTION_POINTER)
     {
         const auto* elementType = tensorTypeInstr->m_Operands[1].m_InstructionPtr;
@@ -274,7 +277,7 @@ void CheckConstantComposite(const spirv::Instruction* instruction,
 
     CheckResID(resId);
 
-    if (expectedValues.empty() || opcode != spv::OpConstantComposite)
+    if (expectedValues.empty() || opcode != spv::Op::OpConstantComposite)
     {
         return;
     }
@@ -307,7 +310,7 @@ void CheckTensorType(const spirv::Instruction* instruction,
                      const uint32_t expectedRank,
                      const std::vector<uint32_t>& expectedShape)
 {
-    if (!instruction || instruction->GetOpCode() != spv::OpTypeTensorARM)
+    if (!instruction || instruction->GetOpCode() != spv::Op::OpTypeTensorARM)
     {
         throw std::invalid_argument("Invalid instruction in CheckTensorType: Expected OpTypeTensorARM.");
     }
@@ -332,7 +335,7 @@ void CheckTensorType(const spirv::Instruction* instruction,
 
     const auto* rankInstr = rankOp.m_InstructionPtr;
 
-    if (rankInstr->GetOpCode() != spv::OpConstant || rankInstr->m_Operands.size() < 3)
+    if (rankInstr->GetOpCode() != spv::Op::OpConstant || rankInstr->m_Operands.size() < 3)
     {
         throw std::invalid_argument("Rank operand is not a valid OpConstant.");
     }

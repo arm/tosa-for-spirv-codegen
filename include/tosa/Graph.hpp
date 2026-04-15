@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -8,14 +8,10 @@
 #include "OperatorEnum.hpp"
 #include "Tensor.hpp"
 
+#include <spirv/Module.hpp>
+
 #include <memory>
 #include <string>
-
-// tosa-for-spirv-codegen's shorthand namespace
-namespace tfsc::spirv
-{
-class Module;
-}
 
 namespace tfsc::tosa
 {
@@ -837,6 +833,7 @@ class Graph
     private:
     std::string m_Name;
     std::shared_ptr<spirv::Module> m_Module;
+    bool m_Finalized = false;
 
     // Instructions built up over the lifetime of the graph, then inserted at lifetime end
     std::vector<const spirv::Instruction*> m_Inputs;

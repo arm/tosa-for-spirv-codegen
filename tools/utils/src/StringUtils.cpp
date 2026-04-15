@@ -1,5 +1,5 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -127,11 +127,49 @@ void HighlightString(std::string& str, const std::string& pattern, const std::st
 
     auto is_word_char = [](unsigned char ch) -> bool { return std::isalnum(ch) || ch == '_' || ch == '%'; };
 
+    // Helper lambda to check if we're inside an ANSI escape sequence at a given position
+    auto is_inside_ansi = [&str](size_t pos) -> bool {
+        // Search backwards for the start of an escape sequence
+        size_t i = pos;
+        while (i > 0)
+        {
+            --i;
+            if (str[i] == '\x1b' && i + 1 < str.size() && str[i + 1] == '[')
+            {
+                // Found start of escape sequence, now check if we're before the closing 'm'
+                for (size_t j = i + 2; j < str.size() && j <= pos; ++j)
+                {
+                    if (str[j] == 'm')
+                    {
+                        // Found the closing 'm', check if pos is before it
+                        return pos < j;
+                    }
+                }
+                // No closing 'm' found yet, we're inside
+                return true;
+            }
+            // If we hit another character that would end an escape sequence check, stop
+            if (str[i] == 'm')
+            {
+                // We hit the end of a previous escape sequence, we're not inside one
+                return false;
+            }
+        }
+        return false;
+    };
+
     while (true)
     {
         size_t found = str.find(pattern, scanPos);
         if (found == std::string::npos)
             break;
+
+        // Skip if this match is inside an ANSI escape sequence
+        if (is_inside_ansi(found))
+        {
+            scanPos = found + 1;
+            continue;
+        }
 
         size_t afterPos = found + pattern.size();
 
@@ -240,7 +278,7 @@ std::string Trim(const std::string& s)
     return s.substr(start, end - start + 1);
 }
 
-std::string ConcatStringLines(std::string_view lhs, std::string_view rhs, size_t pad)
+std::string ConcatStringLines(std::string_view lhs, std::string_view rhs, size_t /*pad*/)
 {
     // 1) Split both inputs into vectors of lines
     std::istringstream lhsStream((std::string(lhs)));
@@ -297,3 +335,84 @@ std::string ConcatStringLines(std::string_view lhs, std::string_view rhs, size_t
 }
 
 } // namespace testutils
+
+namespace tfsc::tosa
+{
+
+std::string GetOperatorName(const OperatorEnum op)
+{
+    switch (op)
+    {
+            // OPERATOR ENUM NAME SECTION BEGIN
+        case OperatorEnum::ArgMax: return {"ArgMax"};
+        case OperatorEnum::AvgPool2d: return {"AvgPool2d"};
+        case OperatorEnum::Conv2d: return {"Conv2d"};
+        case OperatorEnum::Conv3d: return {"Conv3d"};
+        case OperatorEnum::DepthwiseConv2d: return {"DepthwiseConv2d"};
+        case OperatorEnum::Fft2d: return {"Fft2d"};
+        case OperatorEnum::Matmul: return {"Matmul"};
+        case OperatorEnum::MaxPool2d: return {"MaxPool2d"};
+        case OperatorEnum::Rfft2d: return {"Rfft2d"};
+        case OperatorEnum::TransposeConv2d: return {"TransposeConv2d"};
+        case OperatorEnum::Clamp: return {"Clamp"};
+        case OperatorEnum::Erf: return {"Erf"};
+        case OperatorEnum::Sigmoid: return {"Sigmoid"};
+        case OperatorEnum::Tanh: return {"Tanh"};
+        case OperatorEnum::Add: return {"Add"};
+        case OperatorEnum::ArithmeticRightShift: return {"ArithmeticRightShift"};
+        case OperatorEnum::BitwiseAnd: return {"BitwiseAnd"};
+        case OperatorEnum::BitwiseOr: return {"BitwiseOr"};
+        case OperatorEnum::BitwiseXor: return {"BitwiseXor"};
+        case OperatorEnum::IntDiv: return {"IntDiv"};
+        case OperatorEnum::LogicalAnd: return {"LogicalAnd"};
+        case OperatorEnum::LogicalLeftShift: return {"LogicalLeftShift"};
+        case OperatorEnum::LogicalRightShift: return {"LogicalRightShift"};
+        case OperatorEnum::LogicalOr: return {"LogicalOr"};
+        case OperatorEnum::LogicalXor: return {"LogicalXor"};
+        case OperatorEnum::Maximum: return {"Maximum"};
+        case OperatorEnum::Minimum: return {"Minimum"};
+        case OperatorEnum::Mul: return {"Mul"};
+        case OperatorEnum::Pow: return {"Pow"};
+        case OperatorEnum::Sub: return {"Sub"};
+        case OperatorEnum::Table: return {"Table"};
+        case OperatorEnum::Abs: return {"Abs"};
+        case OperatorEnum::BitwiseNot: return {"BitwiseNot"};
+        case OperatorEnum::Ceil: return {"Ceil"};
+        case OperatorEnum::Clz: return {"Clz"};
+        case OperatorEnum::Cos: return {"Cos"};
+        case OperatorEnum::Exp: return {"Exp"};
+        case OperatorEnum::Floor: return {"Floor"};
+        case OperatorEnum::Log: return {"Log"};
+        case OperatorEnum::LogicalNot: return {"LogicalNot"};
+        case OperatorEnum::Negate: return {"Negate"};
+        case OperatorEnum::Reciprocal: return {"Reciprocal"};
+        case OperatorEnum::Rsqrt: return {"Rsqrt"};
+        case OperatorEnum::Sin: return {"Sin"};
+        case OperatorEnum::Select: return {"Select"};
+        case OperatorEnum::Equal: return {"Equal"};
+        case OperatorEnum::Greater: return {"Greater"};
+        case OperatorEnum::GreaterEqual: return {"GreaterEqual"};
+        case OperatorEnum::ReduceAll: return {"ReduceAll"};
+        case OperatorEnum::ReduceAny: return {"ReduceAny"};
+        case OperatorEnum::ReduceMax: return {"ReduceMax"};
+        case OperatorEnum::ReduceMin: return {"ReduceMin"};
+        case OperatorEnum::ReduceProduct: return {"ReduceProduct"};
+        case OperatorEnum::ReduceSum: return {"ReduceSum"};
+        case OperatorEnum::Concat: return {"Concat"};
+        case OperatorEnum::Pad: return {"Pad"};
+        case OperatorEnum::Reshape: return {"Reshape"};
+        case OperatorEnum::Reverse: return {"Reverse"};
+        case OperatorEnum::Slice: return {"Slice"};
+        case OperatorEnum::Tile: return {"Tile"};
+        case OperatorEnum::Transpose: return {"Transpose"};
+        case OperatorEnum::Gather: return {"Gather"};
+        case OperatorEnum::Scatter: return {"Scatter"};
+        case OperatorEnum::Resize: return {"Resize"};
+        case OperatorEnum::Cast: return {"Cast"};
+        case OperatorEnum::Rescale: return {"Rescale"};
+        // OPERATOR ENUM NAME SECTION END
+        default: throw std::invalid_argument("Invalid OperatorEnum");
+    }
+}
+
+} // namespace tfsc::tosa
