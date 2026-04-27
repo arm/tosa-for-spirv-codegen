@@ -208,7 +208,9 @@ std::vector<ResId> Graph::AddOperator(const OperatorEnum operatorType,
     }
 
     operands.emplace_back(RESID);
-    const auto tosaVersion = Operand{&(*m_Module->GetInstructionsOfType(Op::OpExtInstImport).first)};
+
+    const std::string versionStr = "TOSA.001000.1";
+    const auto tosaVersion = Operand{m_Module->EmplaceInstruction(Op::OpExtInstImport, {RESID, Operand{versionStr}})};
     operands.push_back(tosaVersion);
     const Operand operatorOperand(GetTOSAInstructions(operatorType));
     operands.push_back(operatorOperand);
