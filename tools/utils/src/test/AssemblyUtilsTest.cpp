@@ -15,6 +15,8 @@
 #include <TosaForSpirvCodegen.hpp>
 #include <gtest/gtest.h>
 
+#include <sstream>
+
 namespace testutils
 {
 using namespace tfsc;
@@ -52,6 +54,47 @@ TEST(TESTUTILS, RoundTripModels)
     RoundTripModel(spirvmodels::simpleRescale);
 }
 
+TEST(TESTUTILS, LoadSpirvDisassemblyResolvesForwardReferences)
+{
+    const auto reference = LoadSPIRVDisassembly(spirvmodels::SimpleMaxpool2d);
+    ASSERT_NE(reference, nullptr);
+
+    const auto disassembly = DisassembleSPIRV(WriteToBinary(reference), true);
+    ASSERT_FALSE(disassembly.empty());
+
+    std::istringstream input(disassembly);
+    std::vector<std::string> lines;
+    std::string line;
+    while (std::getline(input, line))
+    {
+        lines.push_back(line);
+    }
+
+    auto typeArrayIt = std::find_if(lines.begin(), lines.end(), [](const std::string& candidate) {
+        return candidate.find("OpTypeArray") != std::string::npos;
+    });
+    auto constantIt = std::find_if(lines.begin(), lines.end(), [](const std::string& candidate) {
+        return candidate.find("= OpConstant %uint 1") != std::string::npos;
+    });
+
+    ASSERT_NE(typeArrayIt, lines.end());
+    ASSERT_NE(constantIt, lines.end());
+
+    const std::string constantLine = *constantIt;
+    lines.erase(constantIt);
+    lines.insert(typeArrayIt, constantLine);
+
+    std::ostringstream reordered;
+    for (const auto& current : lines)
+    {
+        reordered << current << '\n';
+    }
+
+    const auto parsed = LoadSPIRVDisassembly(reordered.str());
+    ASSERT_NE(parsed, nullptr);
+    EXPECT_TRUE(CompareModules(reference, parsed).empty());
+}
+
 TEST(TESTUTILS, Idempotence)
 {
     const auto reference = LoadSPIRVDisassembly(spirvmodels::SimpleMaxpool2d);
@@ -65,6 +108,45 @@ TEST(TESTUTILS, Idempotence)
         const auto diff = CompareModules(module, reference);
         EXPECT_TRUE(diff.empty());
     }
+}
+
+TEST(TESTUTILS, RoundTripDisassemblyWithOpName)
+{
+    const auto reference = LoadSPIRVDisassembly(spirvmodels::SimpleMaxpool2d);
+    ASSERT_NE(reference, nullptr);
+
+    const auto disassembly = DisassembleSPIRV(WriteToBinary(reference), true);
+    ASSERT_FALSE(disassembly.empty());
+
+    std::istringstream input(disassembly);
+    std::ostringstream withName;
+    std::string line;
+    std::string firstResultId;
+
+    while (std::getline(input, line))
+    {
+        const auto firstNonSpace = line.find_first_not_of(' ');
+        if (firstResultId.empty() && firstNonSpace != std::string::npos && line[firstNonSpace] == '%')
+        {
+            const auto space = line.find(' ', firstNonSpace);
+            firstResultId = line.substr(firstNonSpace, space - firstNonSpace);
+        }
+
+        withName << line << '\n';
+        if (line.find("OpMemoryModel") != std::string::npos)
+        {
+            ASSERT_FALSE(firstResultId.empty());
+            withName << "OpName " << firstResultId << " \"round_trip_name\"\n";
+        }
+    }
+
+    const auto namedModule = LoadSPIRVDisassembly(withName.str());
+    ASSERT_NE(namedModule, nullptr);
+
+    const auto roundTripped = DisassembleSPIRV(WriteToBinary(namedModule), true);
+    EXPECT_FALSE(roundTripped.empty());
+    EXPECT_NE(roundTripped.find("OpName"), std::string::npos);
+    EXPECT_NE(roundTripped.find("\"round_trip_name\""), std::string::npos);
 }
 
 } // namespace testutils

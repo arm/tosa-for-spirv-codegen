@@ -5,14 +5,17 @@
 
 #include "EnumMaps.hpp"
 #include <AssemblyUtils.hpp>
+#include <cctype>
 #include <cstring>
 
 #include <spirv-tools/libspirv.hpp>
 
 #include <iostream>
+#include <list>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace testutils
@@ -69,23 +72,85 @@ std::string DisassembleSPIRV(const std::vector<uint32_t>& binary, bool runValida
     return humanReadableSpirV;
 }
 
+using tfsc::spirv::Instruction;
 using tfsc::spirv::Module;
 using tfsc::spirv::Operand;
 using ResIdMap = std::unordered_map<std::string, Operand>;
 
-std::vector<Operand> ParseOperand(const std::string& token, ResIdMap& resIdMap)
+namespace
+{
+
+struct UnresolvedOperand
+{
+    size_t index;
+    std::string resId;
+};
+
+struct PendingInstruction
+{
+    Instruction instruction;
+    std::vector<UnresolvedOperand> unresolvedOperands;
+    std::string resultId;
+    bool nonUnique = false;
+    int lineNumber = 0;
+};
+
+std::vector<std::string> TokenizeSpirvLine(const std::string& line)
+{
+    std::vector<std::string> tokens;
+    std::string current;
+    bool inQuote = false;
+
+    for (char c : line)
+    {
+        if (inQuote)
+        {
+            current.push_back(c);
+            if (c == '"')
+            {
+                inQuote = false;
+                tokens.push_back(std::move(current));
+                current.clear();
+            }
+            continue;
+        }
+
+        if (std::isspace(static_cast<unsigned char>(c)))
+        {
+            if (!current.empty())
+            {
+                tokens.push_back(std::move(current));
+                current.clear();
+            }
+            continue;
+        }
+
+        current.push_back(c);
+        if (c == '"')
+        {
+            inQuote = true;
+        }
+    }
+
+    if (inQuote)
+    {
+        throw std::invalid_argument("Mismatched quotes in line: " + line);
+    }
+    if (!current.empty())
+    {
+        tokens.push_back(std::move(current));
+    }
+
+    return tokens;
+}
+
+std::vector<Operand> ParseImmediateOperand(const std::string& token)
 {
     if (token.empty())
     {
         throw std::invalid_argument("Empty operand token");
     }
 
-    if (const auto it = resIdMap.find(token); it != resIdMap.end())
-    {
-        return {it->second};
-    }
-
-    // If the token starts with a double quote, it is treated as a string literal.
     if (token.front() == '"')
     {
         if (token.back() != '"')
@@ -96,7 +161,6 @@ std::vector<Operand> ParseOperand(const std::string& token, ResIdMap& resIdMap)
         return {Operand(inner)};
     }
 
-    // Keep only chars that can appear in a numeric literal.
     auto isNumericChar = [](unsigned char c) {
         return static_cast<bool>(std::isdigit(c)) || c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E';
     };
@@ -111,16 +175,15 @@ std::vector<Operand> ParseOperand(const std::string& token, ResIdMap& resIdMap)
         throw std::invalid_argument("Invalid terminal operand: " + token);
     }
 
-    // If it looks like a float (has '.' or exponent), parse as float32 and pack bits.
     if (numToken.find('.') != std::string::npos || numToken.find('e') != std::string::npos ||
         numToken.find('E') != std::string::npos)
     {
         try
         {
-            const float f = std::stof(numToken); // single-precision only
+            const float f = std::stof(numToken);
             static_assert(sizeof(float) == 4, "Float is not 32-bit on this platform");
             uint32_t bits = 0;
-            std::memcpy(&bits, &f, sizeof(bits)); // preserve IEEE-754 bit pattern
+            std::memcpy(&bits, &f, sizeof(bits));
             return {Operand(bits)};
         }
         catch (const std::out_of_range&)
@@ -133,7 +196,6 @@ std::vector<Operand> ParseOperand(const std::string& token, ResIdMap& resIdMap)
         }
     }
 
-    // treat as int
     try
     {
         const uint64_t value = std::stoull(numToken);
@@ -143,10 +205,7 @@ std::vector<Operand> ParseOperand(const std::string& token, ResIdMap& resIdMap)
         {
             return {Operand(low)};
         }
-        else
-        {
-            return {Operand{high}, Operand{low}};
-        }
+        return {Operand{high}, Operand{low}};
     }
     catch (const std::out_of_range&)
     {
@@ -158,184 +217,276 @@ std::vector<Operand> ParseOperand(const std::string& token, ResIdMap& resIdMap)
     }
 }
 
-std::vector<Operand> ParseTosaInstruction(std::istringstream& line, ResIdMap& resIdMap)
+void AppendOperandToken(const std::string& token,
+                        std::vector<Operand>& operands,
+                        std::vector<UnresolvedOperand>& unresolvedOperands)
 {
-    std::string token;
-    std::vector<Operand> operands;
-    line >> token;
-    operands.push_back(resIdMap.at(token));
-
-    line >> token;
-    operands.push_back(resIdMap.at(token));
-
-    line >> token;
-    const auto tosaOp = GetTosaOpEnum(token);
-    operands.emplace_back(static_cast<unsigned int>(tosaOp));
-
-    while (line >> token)
+    if (!token.empty() && token.front() == '%')
     {
-        const auto vals = ParseOperand(token, resIdMap);
-        operands.insert(operands.end(), vals.begin(), vals.end());
+        unresolvedOperands.push_back({operands.size(), token});
+        operands.emplace_back(0u, tfsc::spirv::RES_ID);
+        return;
     }
 
-    return operands;
+    const auto values = ParseImmediateOperand(token);
+    operands.insert(operands.end(), values.begin(), values.end());
 }
 
-std::vector<Operand> ParseOp(spv::Op op, std::istringstream& line, ResIdMap& resIdMap)
+PendingInstruction ParseInstructionTokens(const std::vector<std::string>& tokens, int lineNumber)
 {
-    std::string token;
-    std::vector<Operand> operands;
+    size_t opcodeIndex = tokens.size();
+    std::string resultId;
 
-    // ops requiring custom handling
-    switch (op)
+    for (size_t idx = 0; idx < tokens.size(); ++idx)
+    {
+        if (tokens[idx].rfind("Op", 0) == 0)
+        {
+            opcodeIndex = idx;
+            break;
+        }
+        if (resultId.empty() && !tokens[idx].empty() && tokens[idx].front() == '%')
+        {
+            resultId = tokens[idx];
+        }
+    }
+
+    if (opcodeIndex == tokens.size())
+    {
+        throw std::invalid_argument("No SPIR-V opcode found");
+    }
+
+    const spv::Op opcode = GetOpEnum(tokens[opcodeIndex]);
+    std::vector<Operand> operands;
+    std::vector<UnresolvedOperand> unresolvedOperands;
+    const auto operandBegin = tokens.begin() + static_cast<std::ptrdiff_t>(opcodeIndex + 1);
+    const auto operandEnd = tokens.end();
+
+    switch (opcode)
     {
         case spv::Op::OpExtInst:
         {
-            return ParseTosaInstruction(line, resIdMap);
+            if (std::distance(operandBegin, operandEnd) < 3)
+            {
+                throw std::invalid_argument("OpExtInst requires at least 3 operands");
+            }
+
+            auto it = operandBegin;
+            AppendOperandToken(*it++, operands, unresolvedOperands);
+            AppendOperandToken(*it++, operands, unresolvedOperands);
+            operands.emplace_back(static_cast<unsigned int>(GetTosaOpEnum(*it++)));
+            for (; it != operandEnd; ++it)
+            {
+                AppendOperandToken(*it, operands, unresolvedOperands);
+            }
+            break;
         }
         case spv::Op::OpDecorate:
         {
-            line >> token;
-            auto vals = ParseOperand(token, resIdMap);
-            operands.insert(operands.end(), vals.begin(), vals.end());
-            line >> token;
-            if (token == "DescriptorSet")
+            if (std::distance(operandBegin, operandEnd) < 3)
+            {
+                throw std::invalid_argument("OpDecorate requires at least 3 operands");
+            }
+
+            auto it = operandBegin;
+            AppendOperandToken(*it++, operands, unresolvedOperands);
+
+            if (*it == "DescriptorSet")
             {
                 operands.emplace_back(static_cast<uint32_t>(spv::Decoration::DecorationDescriptorSet));
             }
-            else if (token == "Binding")
+            else if (*it == "Binding")
             {
                 operands.emplace_back(static_cast<uint32_t>(spv::Decoration::DecorationBinding));
             }
-            line >> token;
-            vals = ParseOperand(token, resIdMap);
-            operands.insert(operands.end(), vals.begin(), vals.end());
-            return operands;
+            else
+            {
+                throw std::invalid_argument("Unsupported decoration: " + *it);
+            }
+            ++it;
+
+            for (; it != operandEnd; ++it)
+            {
+                AppendOperandToken(*it, operands, unresolvedOperands);
+            }
+            break;
         }
         case spv::Op::OpMemoryModel:
         {
-            return {Operand(static_cast<uint32_t>(spv::AddressingModel::AddressingModelLogical)),
-                    Operand(static_cast<uint32_t>(spv::MemoryModel::MemoryModelVulkan))};
+            operands.emplace_back(static_cast<uint32_t>(spv::AddressingModel::AddressingModelLogical));
+            operands.emplace_back(static_cast<uint32_t>(spv::MemoryModel::MemoryModelVulkan));
+            break;
         }
         case spv::Op::OpCapability:
         {
-            line >> token;
-            const spv::Capability capability = GetCapabilityEnum(token);
-            return {Operand{static_cast<unsigned int>(capability)}};
+            if (operandBegin == operandEnd)
+            {
+                throw std::invalid_argument("OpCapability requires 1 operand");
+            }
+            operands.emplace_back(static_cast<unsigned int>(GetCapabilityEnum(*operandBegin)));
+            break;
         }
         case spv::Op::OpTypePointer:
         {
-            // skip first operand
+            if (std::distance(operandBegin, operandEnd) < 2)
+            {
+                throw std::invalid_argument("OpTypePointer requires at least 2 operands");
+            }
+
             operands.emplace_back(static_cast<uint32_t>(spv::StorageClass::StorageClassUniformConstant));
-            line >> token;
-            line >> token;
-            const auto vals = ParseOperand(token, resIdMap);
-            operands.insert(operands.end(), vals.begin(), vals.end());
-            return operands;
+            AppendOperandToken(*(operandBegin + 1), operands, unresolvedOperands);
+            break;
         }
         case spv::Op::OpVariable:
         {
-            line >> token;
-            const auto vals = ParseOperand(token, resIdMap);
-            operands.insert(operands.end(), vals.begin(), vals.end());
+            if (operandBegin == operandEnd)
+            {
+                throw std::invalid_argument("OpVariable requires at least 1 operand");
+            }
+
+            AppendOperandToken(*operandBegin, operands, unresolvedOperands);
             operands.emplace_back(static_cast<uint32_t>(spv::StorageClass::StorageClassUniformConstant));
-            return operands;
+            break;
         }
         default:
         {
+            for (auto it = operandBegin; it != operandEnd; ++it)
+            {
+                AppendOperandToken(*it, operands, unresolvedOperands);
+            }
+            break;
         }
     }
 
-    while (line >> token)
+    if (!resultId.empty())
     {
-        const auto vals = ParseOperand(token, resIdMap);
-        operands.insert(operands.end(), vals.begin(), vals.end());
+        const unsigned int resultIdPosition = GetResultIdPosition(opcode);
+        operands.insert(operands.begin() + static_cast<std::ptrdiff_t>(resultIdPosition), tfsc::spirv::RESID);
+        for (auto& unresolvedOperand : unresolvedOperands)
+        {
+            if (unresolvedOperand.index >= resultIdPosition)
+            {
+                ++unresolvedOperand.index;
+            }
+        }
     }
 
-    return operands;
+    return PendingInstruction{Instruction(opcode, std::move(operands)),
+                              std::move(unresolvedOperands),
+                              std::move(resultId),
+                              opcode == spv::Op::OpVariable,
+                              lineNumber};
 }
 
-void ParseSpirvTextImpl(const std::string& text, Module& module, ResIdMap& resIdMap, bool firstPass)
+std::list<PendingInstruction> ParseSpirvText(const std::string& text)
 {
     std::istringstream input(text);
     std::string line;
     int lineNumber = 0;
+    std::list<PendingInstruction> pendingInstructions;
 
     while (std::getline(input, line))
     {
         ++lineNumber;
-        std::istringstream iss(line);
-        std::string token;
-        spv::Op opcode = spv::Op::OpNop;
-        std::vector<Operand> operands;
 
-        std::string resId;
-
-        while (iss >> token)
+        try
         {
-            if (resId.empty() && token.find('%') == 0)
+            const auto tokens = TokenizeSpirvLine(line);
+            if (tokens.empty() || (!tokens.front().empty() && tokens.front().front() == ';'))
             {
-                resId = token;
                 continue;
             }
-            // Skip tokens until we find one starting with "Op"
-            if (token.find("Op") == 0)
+            pendingInstructions.push_back(ParseInstructionTokens(tokens, lineNumber));
+        }
+        catch (const std::invalid_argument& ex)
+        {
+            std::cout << "Line " << lineNumber << ": " << ex.what() << std::endl;
+        }
+    }
+
+    return pendingInstructions;
+}
+
+bool ResolvePendingInstruction(PendingInstruction& pendingInstruction, const ResIdMap& resIdMap)
+{
+    for (const auto& unresolvedOperand : pendingInstruction.unresolvedOperands)
+    {
+        if (resIdMap.find(unresolvedOperand.resId) == resIdMap.end())
+        {
+            return false;
+        }
+    }
+
+    for (const auto& unresolvedOperand : pendingInstruction.unresolvedOperands)
+    {
+        pendingInstruction.instruction.m_Operands[unresolvedOperand.index] = resIdMap.at(unresolvedOperand.resId);
+    }
+    pendingInstruction.unresolvedOperands.clear();
+    return true;
+}
+
+std::string DescribeUnresolvedInstructions(const std::list<PendingInstruction>& pendingInstructions)
+{
+    std::ostringstream message;
+    message << "Failed to resolve SPIR-V instruction dependencies";
+
+    for (const auto& pendingInstruction : pendingInstructions)
+    {
+        message << "\nLine " << pendingInstruction.lineNumber << ": "
+                << OpToString(pendingInstruction.instruction.GetOpCode());
+        if (!pendingInstruction.unresolvedOperands.empty())
+        {
+            message << " unresolved";
+            for (const auto& unresolvedOperand : pendingInstruction.unresolvedOperands)
             {
-                try
-                {
-                    opcode = GetOpEnum(token);
-                    if (firstPass && (opcode == spv::Op::OpDecorate || opcode == spv::Op::OpGraphEntryPointARM ||
-                                      opcode == spv::Op::OpName))
-                    {
-                        // These ops may not have their ResIds resolved at this point, so we
-                        // wait for the second pass
-                        break;
-                    }
-                    operands = ParseOp(opcode, iss, resIdMap);
-                }
-                catch (const std::invalid_argument& ex)
-                {
-                    std::cout << "Line " << lineNumber << ": " << ex.what() << std::endl;
-                    break;
-                }
+                message << " " << unresolvedOperand.resId;
             }
         }
-        if ((firstPass || opcode == spv::Op::OpNop) &&
-            (opcode == spv::Op::OpDecorate || opcode == spv::Op::OpGraphEntryPointARM))
-        {
-            continue;
-        }
-
-        if (!resId.empty())
-        {
-            // ResId position needs to be specified
-            unsigned int pos = GetResultIdPosition(opcode);
-            operands.insert(operands.begin() + pos, tfsc::spirv::RESID);
-        }
-
-        Operand op;
-        if (firstPass && opcode == spv::Op::OpVariable)
-        {
-            op = module.EmplaceInstructionNonUnique(opcode, operands);
-        }
-        else
-        {
-            op = module.EmplaceInstruction(opcode, operands);
-        }
-
-        if (!resId.empty())
-            resIdMap.insert({resId, op});
     }
+
+    return message.str();
 }
+
+} // namespace
 
 std::shared_ptr<Module> LoadSPIRVDisassembly(const std::string& text)
 {
     auto module = std::make_shared<Module>();
     ResIdMap resIdMap;
+    auto pendingInstructions = ParseSpirvText(text);
 
-    ParseSpirvTextImpl(text, *module, resIdMap, true);
-    ParseSpirvTextImpl(text, *module, resIdMap, false);
+    while (!pendingInstructions.empty())
+    {
+        bool madeProgress = false;
+
+        for (auto it = pendingInstructions.begin(); it != pendingInstructions.end();)
+        {
+            if (!ResolvePendingInstruction(*it, resIdMap))
+            {
+                ++it;
+                continue;
+            }
+
+            Operand instructionOperand =
+                it->nonUnique
+                    ? module->EmplaceInstructionNonUnique(it->instruction.GetOpCode(),
+                                                          std::move(it->instruction.m_Operands))
+                    : module->EmplaceInstruction(it->instruction.GetOpCode(), std::move(it->instruction.m_Operands));
+            if (!it->resultId.empty())
+            {
+                resIdMap.insert({it->resultId, instructionOperand});
+            }
+
+            it = pendingInstructions.erase(it);
+            madeProgress = true;
+        }
+
+        if (!madeProgress)
+        {
+            throw std::runtime_error(DescribeUnresolvedInstructions(pendingInstructions));
+        }
+    }
 
     return module;
 }
+
 } // namespace testutils
