@@ -11,6 +11,138 @@
 
 using namespace tfsc;
 
+namespace
+{
+
+size_t GetWordWidth(const tosa::DataType dataType) { return dataType == tosa::DataType::int48_t ? 2u : 1u; }
+
+const spirv::Instruction& GetInstructionOperand(const spirv::Operand& operand, const char* context)
+{
+    if (operand.m_Type != spirv::INSTRUCTION_POINTER || operand.m_InstructionPtr == nullptr)
+    {
+        throw std::invalid_argument(std::string("Invalid instruction operand in ") + context);
+    }
+    return *operand.m_InstructionPtr;
+}
+
+std::vector<uint32_t> GetTensorShapeFromInstruction(const spirv::Instruction& shapeInstruction)
+{
+    if (shapeInstruction.GetOpCode() == spv::Op::OpConstantCompositeReplicateEXT)
+    {
+        const auto& valueInstruction =
+            GetInstructionOperand(shapeInstruction.m_Operands[2], "GetTensorShapeFromInstruction replicate value");
+        const auto& arrayInstruction =
+            GetInstructionOperand(shapeInstruction.m_Operands[0], "GetTensorShapeFromInstruction replicate array");
+        const auto& sizeInstruction =
+            GetInstructionOperand(arrayInstruction.m_Operands[2], "GetTensorShapeFromInstruction replicate size");
+        const uint32_t value = valueInstruction.m_Operands[2].m_LiteralWord;
+        const uint32_t size = sizeInstruction.m_Operands[2].m_LiteralWord;
+        return std::vector<uint32_t>{size, value};
+    }
+
+    if (shapeInstruction.GetOpCode() == spv::Op::OpConstantComposite)
+    {
+        std::vector<uint32_t> shape;
+        shape.reserve(shapeInstruction.m_Operands.size() >= 2 ? shapeInstruction.m_Operands.size() - 2 : 0);
+        for (size_t idx = 2; idx < shapeInstruction.m_Operands.size(); ++idx)
+        {
+            const auto* constituentInstruction =
+                &GetInstructionOperand(shapeInstruction.m_Operands[idx], "GetTensorShapeFromInstruction constituent");
+            shape.push_back(constituentInstruction->m_Operands[2].m_LiteralWord);
+        }
+        return shape;
+    }
+
+    throw std::invalid_argument{"Invalid shape instruction opcode in CheckConstantComposite"};
+}
+
+size_t GetTypeWordCount(const spirv::Instruction& typeInstruction, const tosa::DataType dataType)
+{
+    switch (typeInstruction.GetOpCode())
+    {
+        case spv::Op::OpTypeTensorARM:
+        {
+            size_t wordCount = GetWordWidth(dataType);
+            const auto& shapeInstruction =
+                GetInstructionOperand(typeInstruction.m_Operands[3], "GetTypeWordCount tensor shape");
+            for (const auto dim : GetTensorShapeFromInstruction(shapeInstruction))
+            {
+                wordCount *= dim;
+            }
+            return wordCount;
+        }
+        case spv::Op::OpTypeArray:
+        {
+            const auto& elementCountInstruction =
+                GetInstructionOperand(typeInstruction.m_Operands[2], "GetTypeWordCount array length");
+            const auto& elementTypeInstruction =
+                GetInstructionOperand(typeInstruction.m_Operands[1], "GetTypeWordCount array element type");
+            const auto elementCount = elementCountInstruction.m_Operands[2].m_LiteralWord;
+            return static_cast<size_t>(elementCount) * GetTypeWordCount(elementTypeInstruction, dataType);
+        }
+        case spv::Op::OpTypeInt:
+        case spv::Op::OpTypeFloat:
+        case spv::Op::OpTypeBool: return GetWordWidth(dataType);
+        default: throw std::invalid_argument{"Unsupported type instruction in CheckConstantComposite"};
+    }
+}
+
+void AppendConstantWords(const spirv::Instruction& instruction,
+                         const tosa::DataType dataType,
+                         std::vector<uint32_t>& actualValues)
+{
+    switch (instruction.GetOpCode())
+    {
+        case spv::Op::OpConstantTrue: actualValues.push_back(1u); return;
+        case spv::Op::OpConstantFalse: actualValues.push_back(0u); return;
+        case spv::Op::OpConstant:
+            actualValues.push_back(instruction.m_Operands[2].m_LiteralWord);
+            if (dataType == tosa::DataType::int48_t)
+            {
+                actualValues.push_back(instruction.m_Operands[3].m_LiteralWord);
+            }
+            return;
+        case spv::Op::OpConstantNull:
+        {
+            const auto& typeInstruction = GetInstructionOperand(instruction.m_Operands[0], "AppendConstantWords null");
+            const auto wordCount = GetTypeWordCount(typeInstruction, dataType);
+            actualValues.insert(actualValues.end(), wordCount, 0u);
+            return;
+        }
+        case spv::Op::OpConstantComposite:
+            for (size_t idx = 2; idx < instruction.m_Operands.size(); ++idx)
+            {
+                const auto& constituentInstruction =
+                    GetInstructionOperand(instruction.m_Operands[idx], "AppendConstantWords composite constituent");
+                AppendConstantWords(constituentInstruction, dataType, actualValues);
+            }
+            return;
+        case spv::Op::OpConstantCompositeReplicateEXT:
+        {
+            std::vector<uint32_t> replicatedValue;
+            const auto& replicatedInstruction =
+                GetInstructionOperand(instruction.m_Operands[2], "AppendConstantWords replicate constituent");
+            AppendConstantWords(replicatedInstruction, dataType, replicatedValue);
+            const auto& typeInstruction =
+                GetInstructionOperand(instruction.m_Operands[0], "AppendConstantWords replicate type");
+            const auto totalWordCount = GetTypeWordCount(typeInstruction, dataType);
+            if (replicatedValue.empty() && totalWordCount != 0u)
+            {
+                throw std::invalid_argument("Invalid replicated composite constant with no constituent words");
+            }
+            while (actualValues.size() < totalWordCount)
+            {
+                actualValues.insert(actualValues.end(), replicatedValue.begin(), replicatedValue.end());
+            }
+            return;
+        }
+        default:
+            throw std::invalid_argument("Unsupported opcode in CheckConstantComposite leaf extraction");
+    }
+}
+
+} // namespace
+
 void CheckDataType(const spirv::Instruction* instr, tosa::DataType expectedDataType)
 {
     std::ostringstream oss;
@@ -277,31 +409,31 @@ void CheckConstantComposite(const spirv::Instruction* instruction,
 
     CheckResID(resId);
 
-    if (expectedValues.empty() || opcode != spv::Op::OpConstantComposite)
+    if (expectedValues.empty())
     {
         return;
     }
-    const size_t base = 2;
-    const unsigned int constantSize = expectedCompositeType == tosa::DataType::int48_t ? 2 : 1;
-    for (size_t i = 0; i < expectedValues.size(); i += constantSize)
+
+    std::vector<uint32_t> actualValues;
+    AppendConstantWords(*instruction, expectedConstantType, actualValues);
+
+    if (actualValues.size() != expectedValues.size())
     {
-        if (instruction->m_Operands.size() <= base + i)
+        std::ostringstream oss;
+        oss << "Composite constant value count mismatch. Expected: " << expectedValues.size()
+            << ", Got: " << actualValues.size();
+        throw std::invalid_argument(oss.str());
+    }
+
+    for (size_t idx = 0; idx < expectedValues.size(); ++idx)
+    {
+        if (actualValues[idx] != expectedValues[idx])
         {
             std::ostringstream oss;
-            oss << "Missing value in composite constant at index " << i;
+            oss << "Composite constant mismatch at index " << idx << ". Expected: " << expectedValues[idx]
+                << ", Got: " << actualValues[idx];
             throw std::invalid_argument(oss.str());
         }
-
-        const auto constantOp = instruction->m_Operands[base + i];
-
-        if (constantOp.m_Type != spirv::INSTRUCTION_POINTER || !constantOp.m_InstructionPtr)
-        {
-            std::ostringstream oss;
-            oss << "Invalid operand at index " << i << " in composite constant.";
-            throw std::invalid_argument(oss.str());
-        }
-
-        CheckConstant(constantOp.m_InstructionPtr, expectedConstantType, expectedValues[i]);
     }
 }
 

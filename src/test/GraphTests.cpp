@@ -412,6 +412,66 @@ TEST(GraphTests, CreateAttribute)
     CheckConstantComposite(result.m_InstructionPtr, data, DataType::uint32_t, DataType::uint32_t);
 }
 
+TEST(GraphTests, CreateAttributeNestedTensorConstant)
+{
+    const auto sharedModule = CreateModule(TOSAVersion{});
+    ASSERT_TRUE(sharedModule);
+
+    std::vector<int32_t> values(32);
+    for (int32_t idx = 0; idx < 32; ++idx)
+    {
+        values[static_cast<size_t>(idx)] = idx;
+    }
+
+    const Attribute attribute(values, DataType::int32_t, {1, 32});
+    const auto result = CreateAttribute(attribute, *sharedModule);
+
+    ASSERT_EQ(result.m_InstructionPtr->GetOpCode(), spv::Op::OpConstantComposite);
+    CheckTensorType(result.m_InstructionPtr->m_Operands[0].m_InstructionPtr, DataType::int32_t, 2, {1, 32});
+    ASSERT_EQ(result.m_InstructionPtr->m_Operands.size(), 3);
+
+    const auto* rowConstant = result.m_InstructionPtr->m_Operands[2].m_InstructionPtr;
+    ASSERT_NE(rowConstant, nullptr);
+    ASSERT_EQ(rowConstant->GetOpCode(), spv::Op::OpConstantComposite);
+    CheckTensorType(rowConstant->m_Operands[0].m_InstructionPtr, DataType::int32_t, 1, {32});
+    ASSERT_EQ(rowConstant->m_Operands.size(), 34);
+
+    for (size_t idx = 0; idx < 32; ++idx)
+    {
+        CheckConstant(rowConstant->m_Operands[idx + 2].m_InstructionPtr, DataType::int32_t, static_cast<uint32_t>(idx));
+    }
+
+    Graph graph(sharedModule, "TestGraph");
+    graph.AddOutput(result.m_InstructionPtr, 0);
+    graph.FinalizeGraph();
+
+    std::string validationErrors;
+    spvtools::SpirvTools tools{SPV_ENV_UNIVERSAL_1_6};
+    tools.SetMessageConsumer(
+        [&](spv_message_level_t, const char*, const spv_position_t&, const char* message)
+        {
+            validationErrors += message;
+            validationErrors.push_back('\n');
+        });
+
+    EXPECT_TRUE(tools.Validate(WriteToBinary(sharedModule))) << validationErrors;
+}
+
+TEST(GraphTests, CreateAttributeNestedTensorConstantSplatReducesWholeTensor)
+{
+    const auto sharedModule = CreateModule(TOSAVersion{});
+    ASSERT_TRUE(sharedModule);
+
+    std::vector<int32_t> values(32, 7);
+    const Attribute attribute(values, DataType::int32_t, {1, 32});
+    const auto result = CreateAttribute(attribute, *sharedModule);
+
+    ASSERT_EQ(result.m_InstructionPtr->GetOpCode(), spv::Op::OpConstantCompositeReplicateEXT);
+    CheckTensorType(result.m_InstructionPtr->m_Operands[0].m_InstructionPtr, DataType::int32_t, 2, {1, 32});
+    ASSERT_EQ(result.m_InstructionPtr->m_Operands.size(), 3);
+    CheckConstant(result.m_InstructionPtr->m_Operands[2].m_InstructionPtr, DataType::int32_t, 7u);
+}
+
 TEST(GraphTests, AttributeConversion)
 {
     int32_t negativeValue = -1;

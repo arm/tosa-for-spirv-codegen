@@ -214,6 +214,24 @@ TEST(Spirv2TosaTest, GetAttributeFromInstructionTest)
               tfsc::tosa::Attribute({0, 2, 0, 2}, tfsc::tosa::DataType::uint32_t, {2, 2}));
 }
 
+TEST(Spirv2TosaTest, GetAttributeFromInstructionNestedTensorConstant)
+{
+    const auto module = tfsc::CreateModule(tfsc::TOSAVersion::v1_0);
+    tfsc::tosa::Graph graph{module};
+
+    std::vector<uint32_t> values(32);
+    for (uint32_t idx = 0; idx < 32; ++idx)
+    {
+        values[static_cast<size_t>(idx)] = idx;
+    }
+
+    const tfsc::tosa::Attribute attribute(values, tfsc::tosa::DataType::uint32_t, {1, 32});
+    const auto attributeInstruction = graph.AddTensorConstant(attribute);
+
+    ASSERT_NE(attributeInstruction, nullptr);
+    EXPECT_EQ(GetAttributeFromInstruction(*attributeInstruction), attribute);
+}
+
 TEST(Spirv2TosaTest, GetTosaOperatorBasicTest)
 {
     // NOTE: This fails if supplied with a data type that collapses to a different one when converting back:

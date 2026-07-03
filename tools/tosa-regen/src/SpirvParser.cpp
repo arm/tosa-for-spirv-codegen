@@ -9,6 +9,57 @@ namespace tosaregen
 {
 using namespace tfsc;
 
+namespace
+{
+
+size_t GetWordWidth(const tosa::DataType dataType) { return dataType == tosa::DataType::int48_t ? 2u : 1u; }
+
+void AppendAttributeData(const spirv::Instruction& instruction,
+                         const tosa::DataType dataType,
+                         std::vector<uint32_t>& data)
+{
+    switch (instruction.GetOpCode())
+    {
+        case spv::Op::OpConstantTrue: data.push_back(1u); return;
+        case spv::Op::OpConstantFalse: data.push_back(0u); return;
+        case spv::Op::OpConstant:
+            data.push_back(instruction.m_Operands[2].m_LiteralWord);
+            if (dataType == tosa::DataType::int48_t)
+            {
+                data.push_back(instruction.m_Operands[3].m_LiteralWord);
+            }
+            return;
+        case spv::Op::OpConstantNull:
+        {
+            const auto tensor = GetTensorFromInstruction(*instruction.m_Operands[0].m_InstructionPtr);
+            data.insert(data.end(), static_cast<size_t>(tensor.GetNumElements()) * GetWordWidth(dataType), 0u);
+            return;
+        }
+        case spv::Op::OpConstantComposite:
+            for (size_t idx = 2; idx < instruction.m_Operands.size(); ++idx)
+            {
+                AppendAttributeData(*instruction.m_Operands[idx].m_InstructionPtr, dataType, data);
+            }
+            return;
+        case spv::Op::OpConstantCompositeReplicateEXT:
+        {
+            std::vector<uint32_t> replicatedValue;
+            AppendAttributeData(*instruction.m_Operands[2].m_InstructionPtr, dataType, replicatedValue);
+            const auto tensor = GetTensorFromInstruction(*instruction.m_Operands[0].m_InstructionPtr);
+            const auto totalWordCount = static_cast<size_t>(tensor.GetNumElements()) * GetWordWidth(dataType);
+            const auto initialSize = data.size();
+            while (data.size() - initialSize < totalWordCount)
+            {
+                data.insert(data.end(), replicatedValue.begin(), replicatedValue.end());
+            }
+            return;
+        }
+        default: throw std::invalid_argument{"AppendAttributeData: unsupported constant opcode"};
+    }
+}
+
+} // namespace
+
 tosa::DataType GetDataTypeFromInstruction(const spirv::Instruction& typeInstruction)
 {
     // Based on SPIRVDefinitions.cpp inverse of the function 'tfsc::spirv::CreateDataType'
@@ -124,31 +175,7 @@ tosa::Attribute GetAttributeFromInstruction(const spirv::Instruction& attributeI
     {
         const auto tensor = GetTensorFromInstruction(*attributeInstruction.m_Operands[0].m_InstructionPtr);
         std::vector<uint32_t> data;
-
-        if (attributeInstruction.GetOpCode() == spv::Op::OpConstantNull)
-        {
-            data.insert(data.end(), static_cast<size_t>(tensor.GetNumElements()), 0);
-        }
-        else if (attributeInstruction.GetOpCode() == spv::Op::OpConstantCompositeReplicateEXT)
-        {
-            const auto valueInstruction = attributeInstruction.m_Operands[2].m_InstructionPtr;
-            data.insert(data.end(),
-                        static_cast<size_t>(tensor.GetNumElements()),
-                        valueInstruction->m_Operands[2].m_LiteralWord);
-        }
-        else
-        {
-            for (size_t idx = 2; idx < attributeInstruction.m_Operands.size(); ++idx)
-            {
-                const auto valueInstruction = attributeInstruction.m_Operands[idx].m_InstructionPtr;
-                data.push_back(valueInstruction->m_Operands[2].m_LiteralWord);
-                if (tensor.GetDataType() == tosa::DataType::int48_t)
-                {
-                    data.push_back(valueInstruction->m_Operands[3].m_LiteralWord);
-                }
-            }
-        }
-
+        AppendAttributeData(attributeInstruction, tensor.GetDataType(), data);
         return tosa::Attribute{data, tensor.GetDataType(), tensor.GetTensorShape()};
     }
     else

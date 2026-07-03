@@ -14,6 +14,68 @@ namespace tfsc::spirv
 using namespace spv;
 using namespace tfsc::tosa;
 
+namespace
+{
+
+size_t GetWordWidth(const DataType dataType) { return dataType == DataType::int48_t ? 2u : 1u; }
+
+size_t GetWordCount(const Tensor& tensor)
+{
+    size_t wordCount = GetWordWidth(tensor.GetDataType());
+    for (const auto dim : tensor.GetTensorShape())
+    {
+        wordCount *= dim;
+    }
+    return wordCount;
+}
+
+Operand CreateTensorConstantComposite(const std::vector<uint32_t>& array,
+                                      const Tensor& tensor,
+                                      const Operand& resultType,
+                                      Module& module,
+                                      const bool tryReduce)
+{
+    const auto& shape = tensor.GetTensorShape();
+    if (shape.size() <= 1)
+    {
+        return CreateConstantComposite(array, resultType, module, tensor.GetDataType(), tryReduce);
+    }
+
+    if (tryReduce && !array.empty())
+    {
+        const bool uniformValue =
+            (std::adjacent_find(array.begin(), array.end(), std::not_equal_to<>()) == array.end());
+        if (uniformValue)
+        {
+            return CreateConstantComposite(array, resultType, module, tensor.GetDataType(), true);
+        }
+    }
+
+    Tensor::TensorShape childShape(shape.begin() + 1, shape.end());
+    const Tensor childTensor(tensor.GetDataType(), childShape);
+    const auto childWordCount = GetWordCount(childTensor);
+    const auto outerDim = static_cast<size_t>(shape.front());
+    if (childWordCount == 0u || array.size() != outerDim * childWordCount)
+    {
+        return Operand{
+            module.EmplaceError(static_cast<uint8_t>(tfsc::TFSCError::InvalidAttribute),
+                                "CreateTensorConstantComposite: constant data does not match tensor shape")};
+    }
+
+    std::vector<Operand> operands{resultType, RESID};
+    operands.reserve(outerDim + 2u);
+    const auto childType = CreateTensor(childTensor, module);
+    for (size_t idx = 0; idx < outerDim; ++idx)
+    {
+        const auto begin = array.begin() + static_cast<std::ptrdiff_t>(idx * childWordCount);
+        const auto end = begin + static_cast<std::ptrdiff_t>(childWordCount);
+        operands.push_back(CreateTensorConstantComposite(std::vector<uint32_t>(begin, end), childTensor, childType, module, true));
+    }
+    return module.EmplaceInstruction(Op::OpConstantComposite, operands);
+}
+
+} // namespace
+
 Operand CreateDataType(const DataType datatype, Module& module)
 {
     using tosa::DataType;
@@ -125,7 +187,7 @@ Operand CreateTensor(const Tensor& tensor, Module& module)
 Operand CreateAttribute(const Attribute& attribute, Module& module)
 {
     const auto tensor = CreateTensor(attribute.GetTensor(), module);
-    return CreateConstantComposite(attribute.GetData(), tensor, module, attribute.GetTensor().GetDataType(), true);
+    return CreateTensorConstantComposite(attribute.GetData(), attribute.GetTensor(), tensor, module, true);
 }
 
 } // namespace tfsc::spirv

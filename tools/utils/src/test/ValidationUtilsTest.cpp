@@ -132,6 +132,48 @@ TEST(ValidationUtilsTest, CheckConstantCompositeSupportsCompositeReplicateAndNul
                  std::invalid_argument);
 }
 
+TEST(ValidationUtilsTest, CheckConstantCompositeSupportsNestedTensorConstants)
+{
+    const Instruction uintType = MakeIntType(32);
+
+    const Instruction rank1 = MakeScalarConstant(uintType, 40u, 1u);
+    const Instruction rank2 = MakeScalarConstant(uintType, 41u, 2u);
+
+    const Instruction shapeLen1 = MakeScalarConstant(uintType, 42u, 1u);
+    const Instruction shapeLen2 = MakeScalarConstant(uintType, 43u, 2u);
+    const Instruction dimRows = MakeScalarConstant(uintType, 44u, 2u);
+    const Instruction dimCols = MakeScalarConstant(uintType, 45u, 2u);
+
+    const Instruction rowShapeArrayType = MakeArrayType(uintType, shapeLen1);
+    const Instruction rowShape = {spv::Op::OpConstantComposite,
+                                  {Operand{&rowShapeArrayType}, Operand{46u, RES_ID}, Operand{&dimCols}}};
+    const Instruction rowTensorType = MakeTensorType(uintType, rank1, rowShape);
+
+    const Instruction parentShapeArrayType = MakeArrayType(uintType, shapeLen2);
+    const Instruction parentShape = {
+        spv::Op::OpConstantComposite,
+        {Operand{&parentShapeArrayType}, Operand{47u, RES_ID}, Operand{&dimRows}, Operand{&dimCols}}};
+    const Instruction parentTensorType = MakeTensorType(uintType, rank2, parentShape);
+
+    const Instruction v0 = MakeScalarConstant(uintType, 48u, 10u);
+    const Instruction v1 = MakeScalarConstant(uintType, 49u, 11u);
+    const Instruction v2 = MakeScalarConstant(uintType, 50u, 12u);
+    const Instruction v3 = MakeScalarConstant(uintType, 51u, 13u);
+
+    const Instruction row0 = {
+        spv::Op::OpConstantComposite,
+        {Operand{&rowTensorType}, Operand{52u, RES_ID}, Operand{&v0}, Operand{&v1}}};
+    const Instruction row1 = {
+        spv::Op::OpConstantComposite,
+        {Operand{&rowTensorType}, Operand{53u, RES_ID}, Operand{&v2}, Operand{&v3}}};
+    const Instruction parent = {
+        spv::Op::OpConstantComposite,
+        {Operand{&parentTensorType}, Operand{54u, RES_ID}, Operand{&row0}, Operand{&row1}}};
+
+    EXPECT_NO_THROW(
+        CheckConstantComposite(&parent, {10u, 11u, 12u, 13u}, tosa::DataType::uint32_t, tosa::DataType::uint32_t));
+}
+
 TEST(ValidationUtilsTest, CheckTensorTypeValidatesTensorRankAndShape)
 {
     const Instruction uintType = MakeIntType(32);
