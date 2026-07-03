@@ -112,11 +112,15 @@ class Tensor
 template <typename T> DataType GetDataType();
 
 template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-void CastAndEmplace(T val, DataType, std::vector<uint32_t>& attributeData)
+void CastAndEmplace(T val, DataType dataType, std::vector<uint32_t>& attributeData)
 {
     static_assert(sizeof(T) <= sizeof(uint32_t), "Floating type must fit in uint32_t");
     uint32_t bits = 0;
     std::memcpy(&bits, &val, sizeof(val));
+    if (dataType == DataType::bfloat16_t)
+    {
+        bits &= 0xFFFFu;
+    }
     attributeData.emplace_back(bits);
 }
 
@@ -138,6 +142,7 @@ void CastAndEmplace(const T val, const DataType dataType, std::vector<uint32_t>&
             break;
         case DataType::int8_t: attributeData.emplace_back(static_cast<uint32_t>(val & 0xFF)); break;
         case DataType::int16_t: attributeData.emplace_back(static_cast<uint32_t>(val & 0xFFFF)); break;
+        case DataType::bfloat16_t: attributeData.emplace_back(static_cast<uint32_t>(val & 0xFFFF)); break;
         case DataType::int48_t:
         {
             const auto uval = static_cast<uint64_t>(val);

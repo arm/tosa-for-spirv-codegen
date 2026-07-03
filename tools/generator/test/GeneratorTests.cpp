@@ -491,7 +491,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteVgfFile)
             },
             "modules": [
             {
-                "code_size": 201,
+                "code_size": 209,
                         "entry_point": "main",
                         "has_spirv": true,
                         "index": 0,
@@ -653,7 +653,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFiles)
         },
         "modules": [
         {
-            "code_size": 265,
+            "code_size": 273,
                     "entry_point": "main",
                     "has_spirv": true,
                     "index": 0,
@@ -851,7 +851,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFilesRescale)
     },
     "modules": [
         {
-            "code_size": 204,
+            "code_size": 212,
             "entry_point": "main",
             "has_spirv": true,
             "index": 0,

@@ -63,6 +63,7 @@ std::shared_ptr<Module> CreateModule(TOSAVersion version)
         static_cast<uint32_t>(Capability::CapabilityInt16),
         static_cast<uint32_t>(Capability::CapabilityInt64),
         static_cast<uint32_t>(Capability::CapabilityFloat16),
+        static_cast<uint32_t>(Capability::CapabilityBFloat16TypeKHR),
         static_cast<uint32_t>(Capability::CapabilityGraphARM),
         static_cast<uint32_t>(Capability::CapabilityTensorsARM),
         static_cast<uint32_t>(Capability::CapabilityReplicatedCompositesEXT),
@@ -73,7 +74,8 @@ std::shared_ptr<Module> CreateModule(TOSAVersion version)
     }
 
     // Extensions
-    constexpr const char* extensions[] = {"SPV_ARM_graph", "SPV_ARM_tensors", "SPV_EXT_replicated_composites"};
+    constexpr const char* extensions[] = {
+        "SPV_ARM_graph", "SPV_ARM_tensors", "SPV_EXT_replicated_composites", "SPV_KHR_bfloat16"};
     for (const auto* ext : extensions)
     {
         module->EmplaceInstruction(Op::OpExtension, {Operand{ext}});

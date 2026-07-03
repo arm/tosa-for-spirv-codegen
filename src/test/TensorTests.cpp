@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -90,4 +90,14 @@ TEST(TOSA_FOR_SPIRV_CODEGEN, FloatingPointAttributes)
     // Check SPIR-V is valid
     std::string outputStr(testutils::DisassembleSPIRV(binary, true));
     EXPECT_FALSE(outputStr.empty());
+}
+
+TEST(TOSA_FOR_SPIRV_CODEGEN, BFloat16AttributeMasksHighBits)
+{
+    using namespace tfsc::tosa;
+
+    auto bfloat16 = Attribute(std::vector<uint32_t>{0x52887F7F}, DataType::bfloat16_t);
+
+    ASSERT_EQ(bfloat16.GetData().size(), 1);
+    EXPECT_EQ(bfloat16.GetData()[0], 0x00007F7Fu);
 }

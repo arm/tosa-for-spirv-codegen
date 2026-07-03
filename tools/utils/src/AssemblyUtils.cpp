@@ -161,6 +161,11 @@ std::vector<Operand> ParseImmediateOperand(const std::string& token)
         return {Operand(inner)};
     }
 
+    if (token == "BFloat16KHR")
+    {
+        return {Operand(static_cast<uint32_t>(spv::FPEncoding::FPEncodingBFloat16KHR))};
+    }
+
     auto isNumericChar = [](unsigned char c) {
         return static_cast<bool>(std::isdigit(c)) || c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E';
     };

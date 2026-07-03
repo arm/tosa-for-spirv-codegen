@@ -58,13 +58,15 @@ inline uint32_t GetResIdNumber(const tfsc::tosa::ResId& resId)
 };
 
 /// Parses a TosaOperator instance and creates corresponding TosaSerializationOperator instances (including necessary
-/// Op_CONST) and TosaSerializationTensor instances, which are appended to operators and tensors respectively.
+/// Op_CONST/Op_CONST_SHAPE) and TosaSerializationTensor/TosaSerializationShape instances, which are appended to
+/// operators and tensors/shapes respectively.
 /// The graphConstants vector allows users to specify external graph constant data, where the index in the vector
 /// corresponds to the graph constant ID. The tensorNameMap option allows users to explicitly name specific tensors in
 /// the resulting Handler, with a key of the ResId number of the tensor instruction.
 void GetTosaSerializationOperator(const TosaOperator& op,
                                   std::vector<std::unique_ptr<tosa::TosaSerializationOperator>>& operators,
                                   std::map<std::string, std::unique_ptr<tosa::TosaSerializationTensor>>& tensors,
+                                  std::vector<std::unique_ptr<tosa::TosaSerializationShape>>& shapes,
                                   std::set<std::string>& dynamicInputNames,
                                   std::set<std::string>& dynamicOutputNames,
                                   const std::vector<std::vector<uint32_t>>& graphConstants = {},

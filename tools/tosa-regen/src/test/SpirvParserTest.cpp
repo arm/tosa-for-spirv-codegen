@@ -182,6 +182,15 @@ TEST(Spirv2TosaTest, GetAttributeFromInstructionTest)
     EXPECT_EQ(GetAttributeFromInstruction(constInstruction),
               tfsc::tosa::Attribute({2}, tfsc::tosa::DataType::uint32_t, {1}));
 
+    tfsc::spirv::Instruction bfloat16Instruction{
+        spv::Op::OpTypeFloat,
+        {tfsc::spirv::Operand{}, tfsc::spirv::Operand{16u}, tfsc::spirv::Operand{spv::FPEncodingBFloat16KHR}}};
+    tfsc::spirv::Instruction bfloat16ConstInstruction{
+        spv::Op::OpConstant,
+        {tfsc::spirv::Operand{&bfloat16Instruction}, tfsc::spirv::Operand{}, tfsc::spirv::Operand{0x7F7F0000u}}};
+    EXPECT_EQ(GetAttributeFromInstruction(bfloat16ConstInstruction),
+              tfsc::tosa::Attribute({0x7F7Fu}, tfsc::tosa::DataType::bfloat16_t, {1}));
+
     tfsc::spirv::Instruction arrayInstruction{
         spv::Op::OpTypeArray,
         {tfsc::spirv::Operand{}, tfsc::spirv::Operand{0u}, tfsc::spirv::Operand{&constInstruction}}};

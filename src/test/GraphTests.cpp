@@ -191,6 +191,18 @@ TEST(GraphTests, CreateDataType)
     CheckDataType(boolType.m_InstructionPtr, DataType::bool_t);
 }
 
+TEST(GraphTests, BFloat16SpirvEncoding)
+{
+    const auto sharedModule = CreateModule(TOSAVersion{});
+
+    const auto bfloat16 = CreateDataType(DataType::bfloat16_t, *sharedModule);
+
+    ASSERT_EQ(bfloat16.m_InstructionPtr->GetOpCode(), Op::OpTypeFloat);
+    ASSERT_EQ(bfloat16.m_InstructionPtr->m_Operands.size(), 3);
+    EXPECT_EQ(bfloat16.m_InstructionPtr->m_Operands[1].m_LiteralWord, 16);
+    EXPECT_EQ(bfloat16.m_InstructionPtr->m_Operands[2].m_LiteralWord, static_cast<uint32_t>(FPEncoding::FPEncodingBFloat16KHR));
+}
+
 TEST(GraphTests, CreateConstant)
 {
     using namespace tosa;

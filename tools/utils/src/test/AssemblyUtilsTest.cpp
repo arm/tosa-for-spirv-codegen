@@ -26,7 +26,7 @@ TEST(TESTUTILS, TestReader)
 {
     const auto module0 = LoadSPIRVDisassembly(spirvmodels::SimpleMaxpool2d);
     const auto binary0 = WriteToBinary(module0);
-    EXPECT_EQ(binary0.size(), 201);
+    EXPECT_EQ(binary0.size(), 209);
 }
 
 void RoundTripModel(const std::string& model)
@@ -93,6 +93,22 @@ TEST(TESTUTILS, LoadSpirvDisassemblyResolvesForwardReferences)
     const auto parsed = LoadSPIRVDisassembly(reordered.str());
     ASSERT_NE(parsed, nullptr);
     EXPECT_TRUE(CompareModules(reference, parsed).empty());
+}
+
+TEST(TESTUTILS, LoadSpirvDisassemblyParsesBFloat16Encoding)
+{
+    const auto module = LoadSPIRVDisassembly(R"(
+OpCapability BFloat16TypeKHR
+%1 = OpTypeFloat 16 BFloat16KHR
+)");
+
+    ASSERT_NE(module, nullptr);
+    const auto [begin, end] = module->GetInstructionsOfType(spv::Op::OpTypeFloat);
+    ASSERT_NE(begin, end);
+
+    EXPECT_EQ(begin->m_Operands.size(), 3);
+    EXPECT_EQ(begin->m_Operands[1].m_LiteralWord, 16);
+    EXPECT_EQ(begin->m_Operands[2].m_LiteralWord, static_cast<uint32_t>(spv::FPEncoding::FPEncodingBFloat16KHR));
 }
 
 TEST(TESTUTILS, Idempotence)

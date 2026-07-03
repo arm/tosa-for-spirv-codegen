@@ -538,6 +538,20 @@ TEST(Spirv2TosaTest, GetTosaAttributeCreatesStructuredAttributes)
         EXPECT_EQ(typed->max_val(), std::vector<uint8_t>({3, 4}));
         EXPECT_EQ(typed->nan_mode(), ::tosa::NanPropagationMode_PROPAGATE);
     }
+    {
+        const auto attribute = GetTosaAttribute(
+            tfsc::tosa::OperatorEnum::Clamp,
+            {tfsc::tosa::Attribute{std::vector<uint32_t>{0x00001234}, tfsc::tosa::DataType::bfloat16_t, {1}},
+             tfsc::tosa::Attribute{std::vector<uint32_t>{0x00005678}, tfsc::tosa::DataType::bfloat16_t, {1}},
+             tfsc::tosa::Attribute{std::vector<uint32_t>{static_cast<uint32_t>(::tosa::NanPropagationMode_PROPAGATE)},
+                                   tfsc::tosa::DataType::int32_t,
+                                   {1}}});
+        const auto* typed = dynamic_cast<::tosa::TosaClampAttribute*>(attribute.get());
+        ASSERT_NE(typed, nullptr);
+        EXPECT_EQ(typed->min_val(), std::vector<uint8_t>({0x34, 0x12}));
+        EXPECT_EQ(typed->max_val(), std::vector<uint8_t>({0x78, 0x56}));
+        EXPECT_EQ(typed->nan_mode(), ::tosa::NanPropagationMode_PROPAGATE);
+    }
 }
 
 TEST(Spirv2TosaTest, GetTosaAttributeCreatesScalarAndFallbackAttributes)
@@ -666,9 +680,10 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorBasicTest)
 
     std::vector<std::unique_ptr<::tosa::TosaSerializationOperator>> operators;
     std::map<std::string, std::unique_ptr<::tosa::TosaSerializationTensor>> tensors;
+    std::vector<std::unique_ptr<::tosa::TosaSerializationShape>> shapes;
     std::set<std::string> dynamicInputNames, dynamicOutputNames;
 
-    GetTosaSerializationOperator(op, operators, tensors, dynamicInputNames, dynamicOutputNames);
+    GetTosaSerializationOperator(op, operators, tensors, shapes, dynamicInputNames, dynamicOutputNames);
 
     EXPECT_EQ(operators.size(), 1);
     EXPECT_EQ(tensors.size(), 3);
@@ -723,12 +738,13 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorMultipleTest)
 
     std::vector<std::unique_ptr<::tosa::TosaSerializationOperator>> operators;
     std::map<std::string, std::unique_ptr<::tosa::TosaSerializationTensor>> tensors;
+    std::vector<std::unique_ptr<::tosa::TosaSerializationShape>> shapes;
     std::set<std::string> dynamicInputNames, dynamicOutputNames;
 
-    GetTosaSerializationOperator(op1, operators, tensors, dynamicInputNames, dynamicOutputNames);
-    GetTosaSerializationOperator(op2, operators, tensors, dynamicInputNames, dynamicOutputNames);
-    GetTosaSerializationOperator(op3, operators, tensors, dynamicInputNames, dynamicOutputNames);
-    GetTosaSerializationOperator(op4, operators, tensors, dynamicInputNames, dynamicOutputNames);
+    GetTosaSerializationOperator(op1, operators, tensors, shapes, dynamicInputNames, dynamicOutputNames);
+    GetTosaSerializationOperator(op2, operators, tensors, shapes, dynamicInputNames, dynamicOutputNames);
+    GetTosaSerializationOperator(op3, operators, tensors, shapes, dynamicInputNames, dynamicOutputNames);
+    GetTosaSerializationOperator(op4, operators, tensors, shapes, dynamicInputNames, dynamicOutputNames);
 
     EXPECT_EQ(operators.size(), 4);
     EXPECT_EQ(tensors.size(), 7);
@@ -801,6 +817,7 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorTensorNameTest)
 
     std::vector<std::unique_ptr<::tosa::TosaSerializationOperator>> operators;
     std::map<std::string, std::unique_ptr<::tosa::TosaSerializationTensor>> tensors;
+    std::vector<std::unique_ptr<::tosa::TosaSerializationShape>> shapes;
     std::set<std::string> dynamicInputNames, dynamicOutputNames;
 
     std::map<uint32_t, std::string> tensorNameMap;
@@ -812,6 +829,7 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorTensorNameTest)
     GetTosaSerializationOperator(op1,
                                  operators,
                                  tensors,
+                                 shapes,
                                  dynamicInputNames,
                                  dynamicOutputNames,
                                  {},
@@ -820,6 +838,7 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorTensorNameTest)
     GetTosaSerializationOperator(op2,
                                  operators,
                                  tensors,
+                                 shapes,
                                  dynamicInputNames,
                                  dynamicOutputNames,
                                  {},
@@ -876,10 +895,11 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorConstantTest)
 
     std::vector<std::unique_ptr<::tosa::TosaSerializationOperator>> operators;
     std::map<std::string, std::unique_ptr<::tosa::TosaSerializationTensor>> tensors;
+    std::vector<std::unique_ptr<::tosa::TosaSerializationShape>> shapes;
     std::set<std::string> dynamicInputNames, dynamicOutputNames;
 
-    GetTosaSerializationOperator(op1, operators, tensors, dynamicInputNames, dynamicOutputNames, graphConstants);
-    GetTosaSerializationOperator(op2, operators, tensors, dynamicInputNames, dynamicOutputNames, graphConstants);
+    GetTosaSerializationOperator(op1, operators, tensors, shapes, dynamicInputNames, dynamicOutputNames, graphConstants);
+    GetTosaSerializationOperator(op2, operators, tensors, shapes, dynamicInputNames, dynamicOutputNames, graphConstants);
 
     EXPECT_EQ(operators.size(), 7);
     EXPECT_EQ(tensors.size(), 8);
@@ -904,6 +924,47 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorConstantTest)
         ::tosa::TosaSerializationHandler::ConvertI32toU8(constDataI32, constDataU8);
         EXPECT_TRUE(CompareVectors(tensors[data.first]->GetData(), constDataU8));
     }
+}
+
+TEST(Spirv2TosaTest, GetTosaSerializationOperatorReshapeUsesConstShape)
+{
+    TosaOperator op{tfsc::tosa::OperatorEnum::Reshape,
+                    {{{tfsc::tosa::DataType::bfloat16_t, {1, 16, 135, 240}}, TosaInputType::Dynamic, 1, 0},
+                     {tfsc::tosa::Attribute{{1, 4, 129600}, tfsc::tosa::DataType::uint32_t, {3}},
+                      TosaInputType::TensorConstant,
+                      2,
+                      0}},
+                    {{{tfsc::tosa::DataType::bfloat16_t, {1, 4, 129600}}, 3, 0}},
+                    {}};
+
+    std::vector<std::unique_ptr<::tosa::TosaSerializationOperator>> operators;
+    std::map<std::string, std::unique_ptr<::tosa::TosaSerializationTensor>> tensors;
+    std::vector<std::unique_ptr<::tosa::TosaSerializationShape>> shapes;
+    std::set<std::string> dynamicInputNames, dynamicOutputNames;
+
+    GetTosaSerializationOperator(op, operators, tensors, shapes, dynamicInputNames, dynamicOutputNames);
+
+    ASSERT_EQ(operators.size(), 2);
+    EXPECT_EQ(operators[0]->GetOp(), ::tosa::Op_CONST_SHAPE);
+    EXPECT_EQ(operators[0]->GetAttributeType(), ::tosa::Attribute_ConstShapeAttribute);
+    EXPECT_TRUE(operators[0]->GetInputTensorNames().empty());
+    EXPECT_TRUE(CompareVectors(operators[0]->GetOutputTensorNames(), {"tensor_2_0"}));
+    EXPECT_EQ(operators[1]->GetOp(), ::tosa::Op_RESHAPE);
+    EXPECT_TRUE(CompareVectors(operators[1]->GetInputTensorNames(), {"tensor_1_0", "tensor_2_0"}));
+    EXPECT_TRUE(CompareVectors(operators[1]->GetOutputTensorNames(), {"tensor_3_0"}));
+
+    EXPECT_EQ(tensors.size(), 2);
+    EXPECT_TRUE(tensors.find("tensor_1_0") != tensors.end());
+    EXPECT_TRUE(tensors.find("tensor_2_0") == tensors.end());
+    EXPECT_TRUE(tensors.find("tensor_3_0") != tensors.end());
+
+    ASSERT_EQ(shapes.size(), 1);
+    EXPECT_EQ(shapes[0]->GetName(), "tensor_2_0");
+    EXPECT_EQ(shapes[0]->GetRank(), 3);
+
+    std::vector<int64_t> dims;
+    ASSERT_EQ(::tosa::TosaSerializationHandler::ConvertShapeValue(shapes[0].get(), dims), ::tosa::TOSA_OK);
+    EXPECT_EQ(dims, std::vector<int64_t>({1, 4, 129600}));
 }
 
 TEST(Spirv2TosaTest, GetTosaSerializationHandlerBasicTest)

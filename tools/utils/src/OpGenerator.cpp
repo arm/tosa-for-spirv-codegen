@@ -1,5 +1,5 @@
 //
-// Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -33,7 +33,7 @@ tosa::DataType GetDataTypeFromInstruction(const spirv::Instruction& typeInstruct
         if (typeInstruction.m_Operands.size() == 3)
         {
             const auto fpEncoding = typeInstruction.m_Operands[2].m_LiteralWord;
-            if (bitWidth == 16 && fpEncoding == 2)
+            if (bitWidth == 16 && fpEncoding == spv::FPEncoding::FPEncodingBFloat16KHR)
             {
                 return tosa::DataType::bfloat16_t;
             }

@@ -160,7 +160,12 @@ tosa::Attribute GetAttributeFromInstruction(const spirv::Instruction& attributeI
     {
         const auto dataType = GetDataTypeFromInstruction(*attributeInstruction.m_Operands[0].m_InstructionPtr);
         std::vector<uint32_t> values;
-        values.push_back(attributeInstruction.m_Operands[2].m_LiteralWord);
+        auto value = attributeInstruction.m_Operands[2].m_LiteralWord;
+        if (dataType == tosa::DataType::bfloat16_t && (value & 0xFFFFU) == 0U)
+        {
+            value >>= 16U;
+        }
+        values.push_back(value);
 
         if (dataType == tosa::DataType::int48_t)
         {

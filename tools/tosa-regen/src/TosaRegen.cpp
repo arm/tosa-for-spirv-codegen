@@ -10,6 +10,78 @@ namespace tosaregen
 using namespace tfsc;
 using namespace ::tosa;
 
+namespace
+{
+size_t GetClampAttributeByteWidth(const tfsc::tosa::DataType dataType)
+{
+    switch (dataType)
+    {
+        case tfsc::tosa::DataType::uint8_t:
+        case tfsc::tosa::DataType::int8_t: return 1;
+        case tfsc::tosa::DataType::uint16_t:
+        case tfsc::tosa::DataType::int16_t:
+        case tfsc::tosa::DataType::float16_t:
+        case tfsc::tosa::DataType::bfloat16_t: return 2;
+        case tfsc::tosa::DataType::uint32_t:
+        case tfsc::tosa::DataType::int32_t:
+        case tfsc::tosa::DataType::float32_t: return 4;
+        default: throw std::runtime_error("Unsupported data type for clamp attribute byte packing");
+    }
+}
+
+void AppendScalarAttributeBytes(std::vector<uint8_t>& bytes, const uint32_t value, const size_t byteWidth)
+{
+    for (size_t byteIdx = 0; byteIdx < byteWidth; ++byteIdx)
+    {
+        bytes.push_back(static_cast<uint8_t>((value >> (8U * byteIdx)) & 0xFFU));
+    }
+}
+
+std::vector<uint8_t> PackClampScalarAttribute(const tfsc::tosa::Attribute& attribute)
+{
+    const auto& data = attribute.GetData();
+    const auto tensor = attribute.GetTensor();
+    const auto dataType = tensor.GetDataType();
+    std::vector<uint8_t> bytes;
+
+    if (data.empty())
+    {
+        return bytes;
+    }
+
+    const auto byteWidth = GetClampAttributeByteWidth(dataType);
+    if (data.size() < tensor.GetNumElements())
+    {
+        throw std::runtime_error("Not enough words to pack clamp attribute data");
+    }
+    bytes.reserve(static_cast<size_t>(tensor.GetNumElements()) * byteWidth);
+    for (size_t elementIdx = 0; elementIdx < tensor.GetNumElements(); ++elementIdx)
+    {
+        AppendScalarAttributeBytes(bytes, data[elementIdx], byteWidth);
+    }
+    return bytes;
+}
+
+bool IsShapeInput(const TosaOperator& op, const size_t inputIdx)
+{
+    // idx=1 is the shape const for reshape op
+    return op.op == tfsc::tosa::OperatorEnum::Reshape && inputIdx == 1U;
+}
+
+bool HasTosaSerializationShape(const std::vector<std::unique_ptr<TosaSerializationShape>>& shapes,
+                               const std::string& shapeName)
+{
+    for (const auto& shape : shapes)
+    {
+        if (shape->GetName() == shapeName)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+} // namespace
+
 DType GetTosaSerializationType(tfsc::tosa::DataType type)
 {
     switch (type)
@@ -123,8 +195,8 @@ std::unique_ptr<TosaAttributeBase> GetTosaAttribute(tfsc::tosa::OperatorEnum op,
         }
         case tfsc::tosa::OperatorEnum::Clamp:
         {
-            std::vector<uint8_t> min_val = {attributes[0].GetData().begin(), attributes[0].GetData().end()};
-            std::vector<uint8_t> max_val = {attributes[1].GetData().begin(), attributes[1].GetData().end()};
+            std::vector<uint8_t> min_val = PackClampScalarAttribute(attributes[0]);
+            std::vector<uint8_t> max_val = PackClampScalarAttribute(attributes[1]);
             NanPropagationMode nan_mode = static_cast<NanPropagationMode>(attributes[2].GetData()[0]);
             return std::make_unique<TosaClampAttribute>(min_val, max_val, nan_mode);
         }
@@ -442,6 +514,7 @@ std::vector<uint32_t> GetGraphOutputResIds(const std::shared_ptr<spirv::Module>&
 void GetTosaSerializationOperator(const TosaOperator& op,
                                   std::vector<std::unique_ptr<TosaSerializationOperator>>& operators,
                                   std::map<std::string, std::unique_ptr<TosaSerializationTensor>>& tensors,
+                                  std::vector<std::unique_ptr<TosaSerializationShape>>& shapes,
                                   std::set<std::string>& dynamicInputNames,
                                   std::set<std::string>& dynamicOutputNames,
                                   const std::vector<std::vector<uint32_t>>& graphConstants,
@@ -450,10 +523,50 @@ void GetTosaSerializationOperator(const TosaOperator& op,
 {
     // Processing Tensor Inputs
     std::vector<std::string> inputNames;
-    for (const auto& input : op.inputs)
+    for (size_t inputIdx = 0; inputIdx < op.inputs.size(); ++inputIdx)
     {
+        const auto& input = op.inputs[inputIdx];
         std::string tensorName = GetTosaSerializationTensorName(input.id, input.idx, tensorNameMap, tensorNamePrefix);
-        if (tensors.find(tensorName) == tensors.end())
+        const bool isShapeInput = IsShapeInput(op, inputIdx);
+        if (isShapeInput)
+        {
+            std::vector<uint32_t> data;
+            if (input.type == tosaregen::TosaInputType::GraphConstant && graphConstants.size() > input.bindingId)
+            {
+                for (const uint32_t element : graphConstants.at(input.bindingId))
+                {
+                    data.push_back(element);
+                }
+            }
+            else
+            {
+                data = input.GetAttribute().GetData();
+            }
+            if (!HasTosaSerializationShape(shapes, tensorName))
+            {
+                std::vector<int64_t> shapeDims;
+                shapeDims.reserve(data.size());
+                for (const uint32_t element : data)
+                {
+                    shapeDims.push_back(static_cast<int64_t>(element));
+                }
+
+                std::vector<uint8_t> shapeBytes;
+                TosaSerializationHandler::ConvertI64toU8(shapeDims, shapeBytes);
+                shapes.push_back(std::make_unique<TosaSerializationShape>(tensorName,
+                                                                          static_cast<uint32_t>(shapeDims.size()),
+                                                                          shapeBytes));
+                auto constShapeOp =
+                    std::make_unique<TosaSerializationOperator>(Op::Op_CONST_SHAPE,
+                                                                Attribute::Attribute_ConstShapeAttribute,
+                                                                nullptr,
+                                                                std::vector<std::string>{},
+                                                                std::vector<std::string>{tensorName},
+                                                                TosaOpLocation{});
+                operators.push_back(std::move(constShapeOp));
+            }
+        }
+        else if (tensors.find(tensorName) == tensors.end())
         {
             std::vector<uint32_t> data;
             if (input.type == tosaregen::TosaInputType::GraphConstant && graphConstants.size() > input.bindingId)
@@ -550,11 +663,13 @@ GetTosaSerializationHandler(const std::shared_ptr<tfsc::spirv::Module>& module,
 
     std::vector<std::unique_ptr<TosaSerializationOperator>> operators;
     std::map<std::string, std::unique_ptr<TosaSerializationTensor>> tensors;
+    std::vector<std::unique_ptr<TosaSerializationShape>> shapes;
     std::set<std::string> graphInputs;
     std::set<std::string> graphOutputs;
     for (const auto& op : ops)
     {
-        GetTosaSerializationOperator(op, operators, tensors, graphInputs, graphOutputs, graphConstants, tensorNameMap);
+        GetTosaSerializationOperator(
+            op, operators, tensors, shapes, graphInputs, graphOutputs, graphConstants, tensorNameMap);
     }
     SortTosaSerializationOperators(operators, graphInputNames);
 
@@ -569,7 +684,7 @@ GetTosaSerializationHandler(const std::shared_ptr<tfsc::spirv::Module>& module,
                                                       "main",
                                                       std::move(operators),
                                                       std::move(graphTensors),
-                                                      std::vector<std::unique_ptr<TosaSerializationShape>>{},
+                                                      std::move(shapes),
                                                       graphInputNames,
                                                       graphOutputNames);
     auto tosaRegion = std::make_unique<TosaSerializationRegion>("main");

@@ -208,7 +208,9 @@ void CheckDataType(const spirv::Instruction* instr, tosa::DataType expectedDataT
             case tosa::DataType::float32_t:
                 return instruction->m_Opcode == spv::Op::OpTypeFloat && instruction->m_Operands[1].m_LiteralWord == 32;
             case tosa::DataType::bfloat16_t:
-                return instruction->m_Opcode == spv::Op::OpTypeFloat && instruction->m_Operands[1].m_LiteralWord == 16;
+                return instruction->m_Opcode == spv::Op::OpTypeFloat && instruction->m_Operands.size() == 3 &&
+                       instruction->m_Operands[1].m_LiteralWord == 16 &&
+                       instruction->m_Operands[2].m_LiteralWord == spv::FPEncoding::FPEncodingBFloat16KHR;
             case tosa::DataType::bool_t: return instruction->m_Opcode == spv::Op::OpTypeBool;
             default: throw std::invalid_argument("Unhandled DataType in validation");
         }
