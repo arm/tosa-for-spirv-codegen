@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 #
-# Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
 usage() {
   echo "Usage: $CMD [-t (type) <Debug or Release>
                      -c (cmake path) <Path to cmake executable>
+                     -j (jobs) <Parallel build jobs>
                      -a (build for Android)"
   exit 1
 }
@@ -14,16 +15,25 @@ usage() {
 # Set default options
 BUILD_TYPE="Release"
 CMAKE_PATH="cmake" # use system cmake by default
+BUILD_JOBS="$(nproc)"
 
-while getopts "ht:c:a" opt; do
+while getopts "ht:c:j:a" opt; do
   case "$opt" in
     h|\?) usage;;
     t) BUILD_TYPE="$OPTARG";;
     c) CMAKE_PATH="$OPTARG";;
+    j) BUILD_JOBS="$OPTARG";;
     a) IS_ANDROID=true ;;
   esac
 done
 shift $((OPTIND - 1))
+
+if ! [[ "$BUILD_JOBS" =~ ^[1-9][0-9]*$ ]]; then
+  echo "BUILD_JOBS must be a positive integer."
+  exit 1
+fi
+
+export TFSC_BUILD_JOBS="$BUILD_JOBS"
 
 # If building for android
 if [ "$IS_ANDROID" = true ]; then

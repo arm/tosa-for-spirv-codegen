@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Copyright © 2023, 2025-2026 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2023,2025-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
@@ -8,6 +8,7 @@ source "$(dirname "$0")/scripts_common.sh"
 
 CMAKE_PATH=$1
 TARGET=$2
+BUILD_JOBS="$(GetBuildJobs)"
 TOSA_SERIALIZATION_LIB_DIR=$EXTERNAL_DIR/tosa-tools/serialization
 BUILD_DIR=$TOSA_SERIALIZATION_LIB_DIR/build
 
@@ -31,7 +32,7 @@ fi
 CXXFLAGS="-fPIC" "$CMAKE_PATH" $CMARGS -S .. -B .
 AssertZeroExitCode "CMake for TOSA serialization library ($TARGET) failed"
 
-$CMAKE_PATH --build . -j$(nproc)
+$CMAKE_PATH --build . -j"$BUILD_JOBS"
 AssertZeroExitCode "Build of TOSA serialization library ($TARGET) failed"
 
 popd > /dev/null

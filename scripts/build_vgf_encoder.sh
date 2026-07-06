@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Copyright © 2024-2025 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2024-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
@@ -9,6 +9,7 @@ source "$(dirname "$0")/scripts_common.sh"
 BUILD_TYPE=$1
 CMAKE_PATH=$2
 TARGET=$3
+BUILD_JOBS="$(GetBuildJobs)"
 
 VGF_ENCODER_DIR=$EXTERNAL_DIR/vgf_encoder
 BUILD_DIR=$VGF_ENCODER_DIR/build
@@ -31,7 +32,7 @@ if [ -n "$FLATC_PATH" ]; then
     exit 1
   }
 
-  $CMAKE_PATH --build . -j$(nproc) || {
+  $CMAKE_PATH --build . -j"$BUILD_JOBS" || {
     echo "Failed to build native flatbuffers (flatc)."
     exit 1
   }
@@ -59,6 +60,5 @@ fi
 CXXFLAGS="-fPIC" $CMAKE_PATH $CMARGS -S .. -B .
 AssertZeroExitCode "CMake for VGF encoder failed"
 
-$CMAKE_PATH --build . -j$(nproc)
+$CMAKE_PATH --build . -j"$BUILD_JOBS"
 AssertZeroExitCode "Build of VGF encoder failed"
-
