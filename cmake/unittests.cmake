@@ -195,6 +195,15 @@ endif()
 if (NOT ANDROID)
   include(GoogleTest)
   gtest_discover_tests(tosa_for_spirv_tests)
+  add_test(NAME PublicApiSmoke
+           COMMAND ${CMAKE_COMMAND}
+                   -D TFSC_SOURCE_DIR=${CMAKE_SOURCE_DIR}
+                   -D TFSC_BINARY_DIR=${CMAKE_BINARY_DIR}
+                   -D TFSC_SMOKE_DIR=${CMAKE_BINARY_DIR}/public_api_smoke
+                   -D TFSC_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+                   -D TFSC_SPIRV_HEADERS_SOURCE_PATH=${SPIRV_HEADERS_SOURCE_PATH}
+                   -D TFSC_BUILD_CONFIG=$<CONFIG>
+                   -P ${CMAKE_SOURCE_DIR}/cmake/public_api_smoke.cmake)
 else()
   message(STATUS "Skipping gtest_discover_tests for Android cross‑build")
 endif()

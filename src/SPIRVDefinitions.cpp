@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-#include <SPIRVDefinitions.hpp>
 #include <TosaForSpirvCodegen.hpp>
+#include <spirv/SPIRVDefinitions.hpp>
 
 #include <algorithm>
 
@@ -57,9 +57,8 @@ Operand CreateTensorConstantComposite(const std::vector<uint32_t>& array,
     const auto outerDim = static_cast<size_t>(shape.front());
     if (childWordCount == 0u || array.size() != outerDim * childWordCount)
     {
-        return Operand{
-            module.EmplaceError(static_cast<uint8_t>(tfsc::TFSCError::InvalidAttribute),
-                                "CreateTensorConstantComposite: constant data does not match tensor shape")};
+        return Operand{module.EmplaceError(static_cast<uint8_t>(tfsc::TFSCError::InvalidAttribute),
+                                           "CreateTensorConstantComposite: constant data does not match tensor shape")};
     }
 
     std::vector<Operand> operands{resultType, RESID};
@@ -69,7 +68,8 @@ Operand CreateTensorConstantComposite(const std::vector<uint32_t>& array,
     {
         const auto begin = array.begin() + static_cast<std::ptrdiff_t>(idx * childWordCount);
         const auto end = begin + static_cast<std::ptrdiff_t>(childWordCount);
-        operands.push_back(CreateTensorConstantComposite(std::vector<uint32_t>(begin, end), childTensor, childType, module, true));
+        operands.push_back(
+            CreateTensorConstantComposite(std::vector<uint32_t>(begin, end), childTensor, childType, module, true));
     }
     return module.EmplaceInstruction(Op::OpConstantComposite, operands);
 }

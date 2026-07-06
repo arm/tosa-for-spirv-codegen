@@ -49,36 +49,18 @@ std::string GetErrorMsg(const Instruction* resId)
     return {};
 }
 
-std::shared_ptr<Module> CreateModule(TOSAVersion version)
+std::shared_ptr<Module> CreateModule()
 {
-    static_cast<void>(version); // Reserved for future version-specific configuration
-
     auto module = std::make_shared<Module>(TosaInstructionOrderingPolicy{});
 
-    // Capabilities
+    // Baseline capabilities
     constexpr uint32_t capabilities[] = {
         static_cast<uint32_t>(Capability::CapabilityVulkanMemoryModel),
         static_cast<uint32_t>(Capability::CapabilityShader),
-        static_cast<uint32_t>(Capability::CapabilityInt8),
-        static_cast<uint32_t>(Capability::CapabilityInt16),
-        static_cast<uint32_t>(Capability::CapabilityInt64),
-        static_cast<uint32_t>(Capability::CapabilityFloat16),
-        static_cast<uint32_t>(Capability::CapabilityBFloat16TypeKHR),
-        static_cast<uint32_t>(Capability::CapabilityGraphARM),
-        static_cast<uint32_t>(Capability::CapabilityTensorsARM),
-        static_cast<uint32_t>(Capability::CapabilityReplicatedCompositesEXT),
     };
     for (const auto cap : capabilities)
     {
         module->EmplaceInstruction(Op::OpCapability, {Operand{cap}});
-    }
-
-    // Extensions
-    constexpr const char* extensions[] = {
-        "SPV_ARM_graph", "SPV_ARM_tensors", "SPV_EXT_replicated_composites", "SPV_KHR_bfloat16"};
-    for (const auto* ext : extensions)
-    {
-        module->EmplaceInstruction(Op::OpExtension, {Operand{ext}});
     }
 
     const std::string versionStr = "TOSA.001000.1";

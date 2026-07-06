@@ -71,12 +71,12 @@ cmake -S .. -B ./android \
 
 The build process generates the following outputs:
 
-| Output Path                                                 | Description                                             | Disable/Modify With                         |
-|-------------------------------------------------------------|---------------------------------------------------------|---------------------------------------------|
-| `tools/generator/tfsc-generator`                            | Command-line executable for SPIR-V generation           | `-DBUILD_TOSA_2_SPIRV_GENERATOR=OFF`        |
+| Output Path                                                 | Description                                             | Disable/Modify With                                      |
+|-------------------------------------------------------------|---------------------------------------------------------|----------------------------------------------------------|
+| `<build folder>/tools/generator/tfsc-generator`             | Command-line executable for SPIR-V generation           | `-DBUILD_TOSA_FOR_SPIRV_CODEGEN_GENERATOR=OFF`           |
 | `libtosa_for_spirv_codegen.a` or `.so`                      | Static or shared library                                | `-DBUILD_SHARED_LIBS=YES` to enable shared  |
-| `tools/tosaregen/libtosaregen.a`                            | Static library for the TosaRegen module                 | `-DBUILD_TOSA_REGEN=OFF`                    |
-| `tools/tosaregen/tosaregen`                                 | Tool for generating operator definitions and test files | `-DBUILD_TOSA_REGEN=OFF`                    |
+| `<build folder>/tools/tosa-regen/libtosaregen.a`            | Static library for the TosaRegen module                 | `-DBUILD_TOSA_REGEN=OFF`                                 |
+| `<build folder>/tools/tosa-regen/tosa-regen`                | Tool for generating operator definitions and test files | `-DBUILD_TOSA_REGEN=OFF`                                 |
 | `<build folder>/tools/parsers/libtosaSerializationParser.a` | Library to convert TOSA serialization data to SPIR-V    | `-DBUILD_TOSA_SERIALIZATION_PARSER=OFF`     |
 
 CMake only needs to be rerun if the environment changes (for example, new dependencies or source files). Otherwise, use `make` to rebuild.
@@ -107,13 +107,13 @@ By using a TOSA FlatBuffers File containing the serialized subgraph you can outp
 By using a JSON-formatted FlatBuffers descriptor which describes the subgraph you can output a .vgf file.
 
 The FlatBuffers schema file from the TOSA Serialization library must also be
-specified using `--schema-file=external/serialization_lib/schema/tosa.fbs`
+specified using `--schema-file=external/tosa-tools/serialization/schema/tosa.fbs`
 
 *Example:*
 ``` bash
 ./<build folder>/tools/generator/tfsc-generator \
   --json-file=examples/simple_maxpool2d.json \
-  --schema-file=external/serialization_lib/schema/tosa.fbs \
+  --schema-file=external/tosa-tools/serialization/schema/tosa.fbs \
   --output-file=output_file.vgf
 ```
 
@@ -159,7 +159,7 @@ You can also use the graph API to manually create a SPIR-V graph:
 *Example:*
 ``` c++
 // Create a module and add a graph.
-auto module = CreateModule(m_Version);
+auto module = CreateModule();
 auto graph{module, graphName};
 
 // Create an input to the graph, this will be the input to the maxpool2d operator
@@ -190,6 +190,13 @@ std::vector<uint32_t> binary = WriteToBinary(module);
 ```
 
 Use `graph.AddTensorConstant` or `graph.AddGraphConstant` for constant inputs. For examples, see `src/test/operatorTests/*`.
+
+The generated `graph.Add*Operator` convenience wrappers are included by default. Define
+`TFSC_DISABLE_GRAPH_OPERATOR_HELPERS` consistently across a build to use only the enum-based
+`graph.AddOperator(...)` API from `Graph.hpp`.
+
+Advanced users can include `<spirv/SPIRVDefinitions.hpp>` for helper functions that create SPIR-V
+types, constants, tensors and attributes directly from the public `tfsc::spirv` API.
 
 Run graph API tests:
 ``` bash
@@ -245,7 +252,7 @@ clang-format-11 -i path/to/file.cpp
 ```
 
 ## TosaRegen Usage
-You use the TosaRegen library through functions in the header files in the `tools/tosaregen/include` directory.
+You use the TosaRegen library through functions in the header files in the `tools/tosa-regen/include` directory.
 
 
 | Header file        | Purpose                                                                                                                           |
@@ -254,7 +261,7 @@ You use the TosaRegen library through functions in the header files in the `tool
 | `SpirvParser.hpp`  | Converts `tfsc::spirv::Instruction` instances into structures compatible with `TosaOperator.hpp`.                                 |
 | `TosaRegen.hpp`    | Provides the main API. Generates operator definitions or TOSA Serialization Library structures from a `tfsc::spirv::Module`.      |
 
-Each function includes Doxygen-style comments in the code and documentation. You can find test cases in the `tools/tosaregen/src/test` directory. These test files serve as examples for using the library.
+Each function includes Doxygen-style comments in the code and documentation. You can find test cases in the `tools/tosa-regen/src/test` directory. These test files serve as examples for using the library.
 
 You can use the TosaRegen executable to process SPIR-V disassembly text files. It generates either operator definitions or TOSA Serialization Library flatbuffer files.
 
@@ -262,7 +269,7 @@ You can create SPIR-V disassembly files from VGF files or SPIR-V binaries using 
 
 To run the tool, use the following command:
 ```bash
-./<build_folder>/tools/tosaregen/tosaregen <path_to_spirv_text_file> <action> [options]
+./<build_folder>/tools/tosa-regen/tosa-regen <path_to_spirv_text_file> <action> [options]
 ```
 
 * Available `action`:
@@ -315,11 +322,10 @@ tosa_for_spirv_codegen uses the following security related build flags in their 
 
 The *tosa_for_spirv_codegen* project is licensed under Apache-2.0.
 
-Copyright (c) 2023-2025 Arm Limited.
+Copyright (c) 2023-2026 Arm Limited.
 
 ## Attributions
 
 SPIR-V is a trademark of the Khronos Group Inc.
 Android is a trademark of Google Inc.
 CMake is a trademark of Kitware Inc.
-

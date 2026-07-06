@@ -55,7 +55,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN, FloatingPointAttributes)
     // Expect same value up to first 3 decimal places
     EXPECT_NEAR(actual, 3.14f, 0.001f);
 
-    auto module = CreateModule(tfsc::TOSAVersion{});
+    auto module = tfsc::CreateModule();
     auto graph = Graph{module};
 
     auto input = graph.AddInput(Tensor(DataType::float32_t, std::vector<unsigned int>{1, 224, 224, 3}), 0);

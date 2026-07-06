@@ -19,13 +19,6 @@ class Module;
 class Instruction;
 } // namespace spirv
 
-/// Enum class to specify different TOSA versions.
-/// Refer to https://www.mlplatform.org/tosa/roadmap.html
-enum class TOSAVersion
-{
-    v1_0
-};
-
 /// Error codes reported through error ResIds.
 /// When an operation fails, the returned ResId points to an error instruction
 /// that carries the error code and a human-readable message.
@@ -61,10 +54,10 @@ std::string GetErrorMsg(const spirv::Instruction* resId);
 
 /// Preferred entry point for standard TFSC module construction.
 /// Creates a Module configured with the TOSA instruction ordering policy and
-/// the default SPIR-V capabilities, extensions, and memory model required by TFSC.
-/// @param[in] version version of TOSA
+/// the baseline SPIR-V capabilities and memory model required by TFSC.
+/// Graph construction/finalization adds graph-specific capabilities and extensions as required.
 /// @return shared pointer of the Module
-std::shared_ptr<spirv::Module> CreateModule(TOSAVersion version);
+std::shared_ptr<spirv::Module> CreateModule();
 
 /// Write the Module to a binary representation of SPIR-V.
 /// If the module contains any error instructions, returns an empty vector.

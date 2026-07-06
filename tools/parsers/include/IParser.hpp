@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -10,8 +10,8 @@
 #include <TosaForSpirvCodegen.hpp>
 
 #include <memory>
-#include <vector>
 #include <string>
+#include <vector>
 
 namespace tfsc::parsers
 {
@@ -36,12 +36,7 @@ class IParser
 
     protected:
     /// Protected constructor, this abstract class should only be initialized by derived class constructors.
-    IParser()
-        : m_Version(TOSAVersion::v1_0)
-    {
-    }
-
-    TOSAVersion m_Version;
+    IParser() = default;
 
     /// Map of GraphConstantId to Variant storing graph constant's data.
     std::vector<ConstantData> m_ConstantData;

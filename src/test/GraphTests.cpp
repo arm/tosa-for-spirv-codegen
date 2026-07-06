@@ -6,9 +6,9 @@
 #include <AssemblyUtils.hpp>
 #include <Graph.hpp>
 #include <Module.hpp>
-#include <SPIRVDefinitions.hpp>
 #include <TosaForSpirvCodegen.hpp>
 #include <ValidationUtils.hpp>
+#include <spirv/SPIRVDefinitions.hpp>
 
 #include <gtest/gtest.h>
 #include <spirv-tools/libspirv.hpp>
@@ -34,6 +34,32 @@ using namespace tosa;
     EXPECT_TRUE(binary.at(4) == 0);
 }
 
+static bool HasCapability(const spirv::Module& module, const Capability capability)
+{
+    const auto range = module.GetInstructionsOfType(Op::OpCapability);
+    for (auto it = range.first; it != range.second; ++it)
+    {
+        if (it->m_Operands[0].m_LiteralWord == static_cast<uint32_t>(capability))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool HasExtension(const spirv::Module& module, const std::string& extension)
+{
+    const auto range = module.GetInstructionsOfType(Op::OpExtension);
+    for (auto it = range.first; it != range.second; ++it)
+    {
+        if (it->m_Operands[0].m_Type == spirv::LITERAL_STRING && *it->m_Operands[0].m_LiteralStr == extension)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Demonstrate some basic assertions.
 TEST(TOSA_FOR_SPIRV_CODEGEN, BasicAssertions)
 {
@@ -45,7 +71,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN, BasicAssertions)
 
 TEST(TOSA_FOR_SPIRV_CODEGEN, ModuleCreate)
 {
-    auto module = CreateModule(TOSAVersion{});
+    auto module = CreateModule();
     EXPECT_TRUE(module);
 }
 
@@ -58,13 +84,54 @@ TEST(TOSA_FOR_SPIRV_CODEGEN, InitialiseSpirvTools)
 
 TEST(TOSA_FOR_SPIRV_CODEGEN, TestModuleInitialization)
 {
-    const auto module = CreateModule(TOSAVersion::v1_0);
+    const auto module = CreateModule();
     EXPECT_TRUE(module);
 
     const auto binary = WriteToBinary(module);
     const std::string outputStr(testutils::DisassembleSPIRV(binary, false));
 
-    EXPECT_EQ(outputStr, spirvmodels::SPIRV_HEADER);
+    EXPECT_EQ(outputStr, spirvmodels::SPIRV_BASELINE_HEADER);
+}
+
+TEST(TOSA_FOR_SPIRV_CODEGEN, FinalizeGraphAutoDetectsCapabilities)
+{
+    const auto module = CreateModule();
+    ASSERT_TRUE(module);
+
+    EXPECT_TRUE(HasCapability(*module, Capability::CapabilityShader));
+    EXPECT_TRUE(HasCapability(*module, Capability::CapabilityVulkanMemoryModel));
+    EXPECT_FALSE(HasCapability(*module, Capability::CapabilityInt8));
+    EXPECT_FALSE(HasCapability(*module, Capability::CapabilityGraphARM));
+    EXPECT_FALSE(HasExtension(*module, "SPV_ARM_graph"));
+
+    CreateDataType(DataType::int8_t, *module);
+    CreateDataType(DataType::int16_t, *module);
+    CreateDataType(DataType::int64_t, *module);
+    CreateDataType(DataType::float16_t, *module);
+    CreateDataType(DataType::bfloat16_t, *module);
+
+    const auto tensorType = CreateTensor(Tensor(DataType::int32_t, {3}), *module);
+    CreateConstantComposite({7u, 7u, 7u}, tensorType, *module, DataType::int32_t, true);
+
+    Graph graph(module, "CapabilityGraph");
+    EXPECT_TRUE(HasCapability(*module, Capability::CapabilityGraphARM));
+    EXPECT_TRUE(HasExtension(*module, "SPV_ARM_graph"));
+
+    graph.FinalizeGraph();
+
+    EXPECT_TRUE(HasCapability(*module, Capability::CapabilityInt8));
+    EXPECT_TRUE(HasCapability(*module, Capability::CapabilityInt16));
+    EXPECT_TRUE(HasCapability(*module, Capability::CapabilityInt64));
+    EXPECT_TRUE(HasCapability(*module, Capability::CapabilityFloat16));
+    EXPECT_TRUE(HasCapability(*module, Capability::CapabilityBFloat16TypeKHR));
+    EXPECT_TRUE(HasCapability(*module, Capability::CapabilityTensorsARM));
+    EXPECT_TRUE(HasCapability(*module, Capability::CapabilityGraphARM));
+    EXPECT_TRUE(HasCapability(*module, Capability::CapabilityReplicatedCompositesEXT));
+
+    EXPECT_TRUE(HasExtension(*module, "SPV_ARM_graph"));
+    EXPECT_TRUE(HasExtension(*module, "SPV_ARM_tensors"));
+    EXPECT_TRUE(HasExtension(*module, "SPV_EXT_replicated_composites"));
+    EXPECT_TRUE(HasExtension(*module, "SPV_KHR_bfloat16"));
 }
 
 std::vector<int64_t> ExtractShapeFromTensor(const spirv::Instruction* tensorInstruction)
@@ -89,7 +156,7 @@ std::vector<int64_t> ExtractShapeFromTensor(const spirv::Instruction* tensorInst
 
 TEST(TOSA_FOR_SPIRV_CODEGEN, TestInputOutputOrder)
 {
-    const auto module = CreateModule(TOSAVersion{});
+    const auto module = CreateModule();
     EXPECT_TRUE(module);
 
     tosa::Graph graph(module);
@@ -172,7 +239,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN, TestInputOutputOrder)
 TEST(GraphTests, CreateDataType)
 {
 
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
 
     auto int4 = CreateDataType(DataType::int4_t, *sharedModule);
     auto int16 = CreateDataType(DataType::int16_t, *sharedModule);
@@ -193,20 +260,21 @@ TEST(GraphTests, CreateDataType)
 
 TEST(GraphTests, BFloat16SpirvEncoding)
 {
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
 
     const auto bfloat16 = CreateDataType(DataType::bfloat16_t, *sharedModule);
 
     ASSERT_EQ(bfloat16.m_InstructionPtr->GetOpCode(), Op::OpTypeFloat);
     ASSERT_EQ(bfloat16.m_InstructionPtr->m_Operands.size(), 3);
     EXPECT_EQ(bfloat16.m_InstructionPtr->m_Operands[1].m_LiteralWord, 16);
-    EXPECT_EQ(bfloat16.m_InstructionPtr->m_Operands[2].m_LiteralWord, static_cast<uint32_t>(FPEncoding::FPEncodingBFloat16KHR));
+    EXPECT_EQ(bfloat16.m_InstructionPtr->m_Operands[2].m_LiteralWord,
+              static_cast<uint32_t>(FPEncoding::FPEncodingBFloat16KHR));
 }
 
 TEST(GraphTests, CreateConstant)
 {
     using namespace tosa;
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
 
     auto int4 = CreateConstant(123, DataType::int4_t, *sharedModule);
     auto int16 = CreateConstant(123, DataType::int16_t, *sharedModule);
@@ -234,7 +302,7 @@ TEST(GraphTests, CreateConstant)
 TEST(GraphTests, CreateConstantCompositeBasic)
 {
     using namespace tosa;
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
 
     std::vector<uint32_t> values = {2, 2};
     std::vector<DataType> types = {DataType::int4_t,
@@ -261,7 +329,7 @@ TEST(GraphTests, CreateConstantCompositeBasic)
 TEST(GraphTests, CreateCreateConstantCompositeDouble)
 {
     using namespace tosa;
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
 
     const std::vector<uint32_t> values = {2, 2};
 
@@ -273,7 +341,7 @@ TEST(GraphTests, CreateCreateConstantCompositeDouble)
 
 TEST(GraphTests, CreateConstantCompositeTypedBool)
 {
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
     ASSERT_TRUE(sharedModule);
 
     // Construct a bool tensor type to use as the typeId
@@ -304,7 +372,7 @@ TEST(GraphTests, CreateConstantCompositeTypedBool)
 
 TEST(GraphTests, CreateTensor)
 {
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
 
     Tensor tensor(DataType::float32_t, {1, 3, 3, 1});
     auto result = CreateTensor(tensor, *sharedModule);
@@ -330,7 +398,7 @@ TEST(GraphTests, CreateTensor)
 // Test Graph Constructor
 TEST(GraphTests, Constructor)
 {
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
     Graph graph(sharedModule, "TestGraph");
 
     EXPECT_EQ(graph.GetName(), "TestGraph");
@@ -339,7 +407,7 @@ TEST(GraphTests, Constructor)
 // Test AddOperator
 TEST(GraphTests, AddOperator)
 {
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
     Graph graph(sharedModule, "TestGraph");
 
     Tensor inputTensor(DataType::int32_t, {2, 3, 4});
@@ -358,7 +426,7 @@ TEST(GraphTests, AddOperator)
 
 TEST(GraphTests, AddInput)
 {
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
     Graph graph(sharedModule, "TestGraph");
 
     Tensor inputTensor(DataType::float32_t, {4, 4});
@@ -372,7 +440,7 @@ TEST(GraphTests, AddInput)
 // Test AddExternalGraphConstant
 TEST(GraphTests, AddExternalGraphConstant)
 {
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
     Graph graph(sharedModule, "TestGraph");
 
     Tensor tensor(DataType::int32_t, {2, 2});
@@ -384,7 +452,7 @@ TEST(GraphTests, AddExternalGraphConstant)
 // Test FinalizeGraph
 TEST(GraphTests, FinalizeGraph)
 {
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
     Graph graph(sharedModule, "TestGraph");
 
     graph.FinalizeGraph();
@@ -396,7 +464,7 @@ TEST(GraphTests, FinalizeGraph)
 // Test FinalizeGraphLoop
 TEST(GraphTests, FinalizeGraphLoop)
 {
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
     Graph graph(sharedModule, "TestGraph");
 
     Tensor inputTensor(DataType::int32_t, {2, 2});
@@ -415,7 +483,7 @@ TEST(GraphTests, FinalizeGraphLoop)
 
 TEST(GraphTests, CreateAttribute)
 {
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
 
     std::vector<uint32_t> data = {12, 12};
     Attribute attribute(data, DataType::uint32_t);
@@ -426,7 +494,7 @@ TEST(GraphTests, CreateAttribute)
 
 TEST(GraphTests, CreateAttributeNestedTensorConstant)
 {
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
     ASSERT_TRUE(sharedModule);
 
     std::vector<int32_t> values(32);
@@ -459,19 +527,17 @@ TEST(GraphTests, CreateAttributeNestedTensorConstant)
 
     std::string validationErrors;
     spvtools::SpirvTools tools{SPV_ENV_UNIVERSAL_1_6};
-    tools.SetMessageConsumer(
-        [&](spv_message_level_t, const char*, const spv_position_t&, const char* message)
-        {
-            validationErrors += message;
-            validationErrors.push_back('\n');
-        });
+    tools.SetMessageConsumer([&](spv_message_level_t, const char*, const spv_position_t&, const char* message) {
+        validationErrors += message;
+        validationErrors.push_back('\n');
+    });
 
     EXPECT_TRUE(tools.Validate(WriteToBinary(sharedModule))) << validationErrors;
 }
 
 TEST(GraphTests, CreateAttributeNestedTensorConstantSplatReducesWholeTensor)
 {
-    const auto sharedModule = CreateModule(TOSAVersion{});
+    const auto sharedModule = CreateModule();
     ASSERT_TRUE(sharedModule);
 
     std::vector<int32_t> values(32, 7);

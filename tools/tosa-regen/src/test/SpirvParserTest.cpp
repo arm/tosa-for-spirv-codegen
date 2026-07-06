@@ -19,7 +19,7 @@ using namespace tosaregen;
 
 bool GetTosaOperatorTest(TosaOperator op)
 {
-    tfsc::tosa::Graph graph{tfsc::CreateModule(tfsc::TOSAVersion::v1_0)};
+    tfsc::tosa::Graph graph{tfsc::CreateModule()};
 
     std::vector<tfsc::tosa::ResId> inputIds;
     for (size_t idx = 0; idx < op.inputs.size(); ++idx)
@@ -225,7 +225,7 @@ TEST(Spirv2TosaTest, GetAttributeFromInstructionTest)
 
 TEST(Spirv2TosaTest, GetAttributeFromInstructionNestedTensorConstant)
 {
-    const auto module = tfsc::CreateModule(tfsc::TOSAVersion::v1_0);
+    const auto module = tfsc::CreateModule();
     tfsc::tosa::Graph graph{module};
 
     std::vector<uint32_t> values(32);

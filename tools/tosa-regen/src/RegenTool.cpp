@@ -54,7 +54,7 @@ void Usage()
     std::puts("   --variant-name <name>   suffix appended to test name (e.g. ValidPadding_DM1)");
     std::puts(" delegate-module-test ... generate a single test that validates the full NXDelegate");
     std::puts("   SPIR-V module against a golden .spvasm file using CompareModules.");
-    std::puts("   One test per TFLite stub; validates the complete TOSA subgraph (including Rescales).");
+    std::puts("   One test per model stub; validates the complete TOSA subgraph (including Rescales).");
     std::puts("   Requires --model-builder <expr> and --variant-name <name>.");
     std::puts("   options:");
     std::puts("   --dir <output test files directory>");
@@ -63,7 +63,7 @@ void Usage()
     std::puts("   --variant-name <name>   used as test name suffix and to derive the op name / filename");
     std::puts(" delegate-graph-test ... generate a single test that builds the full TOSA");
     std::puts("   subgraph via the tfsc::tosa Graph API and validates NXDelegate output.");
-    std::puts("   One test per TFLite stub; validates the complete TOSA subgraph (including Rescales).");
+    std::puts("   One test per model stub; validates the complete TOSA subgraph (including Rescales).");
     std::puts("   Requires --model-builder <expr> and --variant-name <name>.");
     std::puts("   options:");
     std::puts("   --dir <output test files directory>");
@@ -160,7 +160,7 @@ std::string GetTestDefinition(const tosaregen::TosaOperator op,
 
     testDefinition += "// Adding operator using Graph API\n"
                       "std::shared_ptr<tfsc::spirv::Module> module = "
-                      "tfsc::CreateModule(tfsc::TOSAVersion::v1_0);\n"
+                      "tfsc::CreateModule();\n"
                       "Graph graph{module};\n\n";
     testDefinition += tosaregen::OperatorToGraphDefinition(op, "graph", "inputs", "outputs", "attributes");
 
@@ -170,7 +170,7 @@ std::string GetTestDefinition(const tosaregen::TosaOperator op,
 }
 
 // Variant for NXDelegate: instead of building a module via the Graph API,
-// runs the given TFLite flatbuffer through SpirvMappingFixture and validates
+// runs the given model flatbuffer through SpirvMappingFixture and validates
 // the NXDelegate-compiled module contains the expected operator.
 std::string GetDelegateTestDefinition(const tosaregen::TosaOperator /*op*/,
                                       const std::string& operatorDefinition,
@@ -430,7 +430,7 @@ int DelegateTests(const int argc, char** argv, const std::ifstream& spirvFile, s
 
 // Generates a single test that embeds the golden .spvasm as a raw string literal and uses
 // CompareModules to validate the NXDelegate output against it.
-// One test per .spvasm file (i.e. one test per TFLite stub).
+// One test per .spvasm file (i.e. one test per model stub).
 std::string GetDelegateModuleTestDefinition(const std::string& spvasmContent,
                                             const std::string& testHash,
                                             const std::string& testName,
@@ -581,7 +581,7 @@ std::string GetDelegateGraphTestDefinition(const std::string& graphCode,
                       "\n"
                       "TEST(NXDelegate_SpirvMapping, " +
                       testName + ")\n{\n";
-    def += "    auto module = tfsc::CreateModule(tfsc::TOSAVersion::v1_0);\n"
+    def += "    auto module = tfsc::CreateModule();\n"
            "    Graph graph{module, \"main\"};\n\n";
     def += graphCode;
     def += "\n"
@@ -743,8 +743,7 @@ int tfsc::regen::RunTosaRegen(const int argc, char** argv)
                                  "// Generated automatically by tosa-regen for NXDelegate SPIR-V mapping validation\n\n"
                                  "#include <OpTestUtils.hpp>\n"
                                  "#include <TosaForSpirvCodegen.hpp>\n"
-                                 "#include \"SpirvMappingFixture.hpp\"\n"
-                                 "#include \"TfliteFileLoader.hpp\"\n\n"
+                                 "#include \"SpirvMappingFixture.hpp\"\n\n"
                                  "#include <gtest/gtest.h>\n\n"
                                  "using namespace tfsc::tosa;\n"
                                  "using namespace testutils;\n"
@@ -762,8 +761,7 @@ int tfsc::regen::RunTosaRegen(const int argc, char** argv)
                                  "//\n\n"
                                  "// Generated automatically by tosa-regen for NXDelegate SPIR-V module comparison\n\n"
                                  "#include <ModuleComparator.hpp>\n"
-                                 "#include \"SpirvMappingFixture.hpp\"\n"
-                                 "#include \"TfliteFileLoader.hpp\"\n\n"
+                                 "#include \"SpirvMappingFixture.hpp\"\n\n"
                                  "#include <gtest/gtest.h>\n\n"
                                  "using namespace testutils;\n"
                                  "using namespace nxdelegate::test;\n"
@@ -775,15 +773,14 @@ int tfsc::regen::RunTosaRegen(const int argc, char** argv)
     {
         /* REUSE-IgnoreStart */
         std::string fileHeader = "//\n"
-                                 "// Copyright \u00a9 2025 Arm Ltd and Contributors. All rights reserved.\n"
+                                 "// Copyright \u00a9 2025-2026 Arm Ltd and Contributors. All rights reserved.\n"
                                  "// SPDX-License-Identifier: Apache-2.0\n"
                                  "//\n\n"
                                  "// Generated automatically by tosa-regen for NXDelegate SPIR-V graph comparison\n\n"
                                  "#include <Graph.hpp>\n"
                                  "#include <ModuleComparator.hpp>\n"
                                  "#include <TosaForSpirvCodegen.hpp>\n"
-                                 "#include \"SpirvMappingFixture.hpp\"\n"
-                                 "#include \"TfliteFileLoader.hpp\"\n\n"
+                                 "#include \"SpirvMappingFixture.hpp\"\n\n"
                                  "#include <gtest/gtest.h>\n\n"
                                  "using namespace tfsc::tosa;\n"
                                  "using namespace testutils;\n"

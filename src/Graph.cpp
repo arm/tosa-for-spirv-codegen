@@ -6,8 +6,8 @@
 #include <Graph.hpp>
 #include <InstructionPlacement.hpp>
 #include <OperatorDefinitions.hpp>
-#include <SPIRVDefinitions.hpp>
 #include <TosaForSpirvCodegen.hpp>
+#include <spirv/SPIRVDefinitions.hpp>
 
 #include <algorithm>
 #include <string>
@@ -19,10 +19,15 @@ using namespace spirv;
 using namespace spv;
 using namespace tfsc::spirv;
 
+static void AddCapability(Module& module, Capability capability);
+static void AddExtension(Module& module, const char* extension);
+
 Graph::Graph(std::shared_ptr<Module> module, std::string name)
     : m_Name(std::move(name))
     , m_Module(std::move(module))
 {
+    AddCapability(*m_Module, Capability::CapabilityGraphARM);
+    AddExtension(*m_Module, "SPV_ARM_graph");
 }
 
 ResId Graph::AddInput(const Tensor& input, const unsigned int bindingId)
@@ -138,6 +143,108 @@ static Operand ChainConcat(Module& spirvModule,
                            const std::vector<Operand>& operands,
                            const std::vector<unsigned int>& oShape,
                            const uint16_t& maxOperands);
+
+static bool HasInstructionOfType(const Module& module, const Op opCode)
+{
+    const auto range = module.GetInstructionsOfType(opCode);
+    return range.first != range.second;
+}
+
+static bool HasCapability(const Module& module, const Capability capability)
+{
+    const auto range = module.GetInstructionsOfType(Op::OpCapability);
+    for (auto it = range.first; it != range.second; ++it)
+    {
+        if (!it->m_Operands.empty() && it->m_Operands[0].m_LiteralWord == static_cast<uint32_t>(capability))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void AddCapability(Module& module, const Capability capability)
+{
+    if (HasCapability(module, capability))
+    {
+        return;
+    }
+    module.EmplaceInstruction(Op::OpCapability, {Operand{static_cast<uint32_t>(capability)}});
+}
+
+static bool HasExtension(const Module& module, const char* extension)
+{
+    const auto range = module.GetInstructionsOfType(Op::OpExtension);
+    for (auto it = range.first; it != range.second; ++it)
+    {
+        if (!it->m_Operands.empty() && it->m_Operands[0].m_Type == spirv::LITERAL_STRING &&
+            *it->m_Operands[0].m_LiteralStr == extension)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void AddExtension(Module& module, const char* extension)
+{
+    if (HasExtension(module, extension))
+    {
+        return;
+    }
+    module.EmplaceInstruction(Op::OpExtension, {Operand{extension}});
+}
+
+static void AddAutoDetectedCapabilities(Module& module)
+{
+    if (HasInstructionOfType(module, Op::OpTypeTensorARM))
+    {
+        AddCapability(module, Capability::CapabilityTensorsARM);
+        AddExtension(module, "SPV_ARM_tensors");
+    }
+
+    if (HasInstructionOfType(module, Op::OpConstantCompositeReplicateEXT))
+    {
+        AddCapability(module, Capability::CapabilityReplicatedCompositesEXT);
+        AddExtension(module, "SPV_EXT_replicated_composites");
+    }
+
+    const auto intTypes = module.GetInstructionsOfType(Op::OpTypeInt);
+    for (auto it = intTypes.first; it != intTypes.second; ++it)
+    {
+        if (it->m_Operands.size() < 2)
+        {
+            continue;
+        }
+
+        switch (it->m_Operands[1].m_LiteralWord)
+        {
+            case 8u: AddCapability(module, Capability::CapabilityInt8); break;
+            case 16u: AddCapability(module, Capability::CapabilityInt16); break;
+            case 64u: AddCapability(module, Capability::CapabilityInt64); break;
+            default: break;
+        }
+    }
+
+    const auto floatTypes = module.GetInstructionsOfType(Op::OpTypeFloat);
+    for (auto it = floatTypes.first; it != floatTypes.second; ++it)
+    {
+        if (it->m_Operands.size() < 2 || it->m_Operands[1].m_LiteralWord != 16u)
+        {
+            continue;
+        }
+
+        if (it->m_Operands.size() > 2 &&
+            it->m_Operands[2].m_LiteralWord == static_cast<uint32_t>(FPEncoding::FPEncodingBFloat16KHR))
+        {
+            AddCapability(module, Capability::CapabilityBFloat16TypeKHR);
+            AddExtension(module, "SPV_KHR_bfloat16");
+            continue;
+        }
+
+        AddCapability(module, Capability::CapabilityFloat16);
+    }
+}
 
 std::vector<ResId> Graph::AddOperator(const OperatorEnum operatorType,
                                       const std::vector<ResId>& inputs,
@@ -315,6 +422,7 @@ void Graph::FinalizeGraph()
 
     m_Module->EmplaceInstruction(Op::OpGraphEntryPointARM, entryPointOperands);
     m_Module->EmplaceInstruction(Op::OpGraphEndARM, {});
+    AddAutoDetectedCapabilities(*m_Module);
     // Graph is complete — no more instructions should be added.
     m_Finalized = true;
 }

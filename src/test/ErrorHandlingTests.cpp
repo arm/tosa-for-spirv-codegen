@@ -165,7 +165,7 @@ TEST(ErrorHandlingTests, AllErrorCodesRoundTrip)
 
 TEST(ErrorHandlingTests, WriteToBinaryReturnsEmptyOnError)
 {
-    auto module = CreateModule(TOSAVersion::v1_0);
+    auto module = CreateModule();
 
     // Module with no errors should produce non-empty binary
     auto binary = WriteToBinary(module);

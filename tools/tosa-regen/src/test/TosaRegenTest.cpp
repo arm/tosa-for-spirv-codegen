@@ -47,7 +47,7 @@ void SortTosaSerializationOperators(std::vector<std::unique_ptr<::tosa::TosaSeri
 
 bool Spirv2tosaTest(const std::vector<TosaOperator> ops, const std::vector<std::string> opDeclarations)
 {
-    std::shared_ptr<tfsc::spirv::Module> module = tfsc::CreateModule(tfsc::TOSAVersion::v1_0);
+    std::shared_ptr<tfsc::spirv::Module> module = tfsc::CreateModule();
     tfsc::tosa::Graph graph{module};
 
     // Generate graph with multiple operators
@@ -91,7 +91,7 @@ bool Spirv2operatorsTest(const std::vector<TosaOperator>& ops,
                          OperatorComparator comparator,
                          bool ignoreBindingId = false)
 {
-    std::shared_ptr<tfsc::spirv::Module> module = tfsc::CreateModule(tfsc::TOSAVersion::v1_0);
+    std::shared_ptr<tfsc::spirv::Module> module = tfsc::CreateModule();
     tfsc::tosa::Graph graph{module};
 
     // Generate graph with multiple operators
@@ -206,7 +206,7 @@ TEST(Spirv2TosaTest, Spirv2OperatorsBasicTest)
 TEST(Spirv2TosaTest, Spirv2operatorsGraphTest)
 {
     // Creating graph
-    const auto& module = tfsc::CreateModule(tfsc::TOSAVersion::v1_0);
+    const auto& module = tfsc::CreateModule();
     tfsc::tosa::Graph graph{module};
 
     const auto& input1 = graph.AddInput(tfsc::tosa::Tensor{tfsc::tosa::DataType::uint32_t, {2}}, 0);
@@ -242,7 +242,7 @@ TEST(Spirv2TosaTest, Spirv2operatorsGraphTest)
 TEST(Spirv2TosaTest, Spirv2operatorsGraphInputOrderTest)
 {
     // Creating graph
-    const auto& module = tfsc::CreateModule(tfsc::TOSAVersion::v1_0);
+    const auto& module = tfsc::CreateModule();
     tfsc::tosa::Graph graph{module};
 
     const auto& input1 = graph.AddGraphConstant(tfsc::tosa::Tensor{tfsc::tosa::DataType::uint32_t, {2}});
@@ -259,7 +259,7 @@ TEST(Spirv2TosaTest, Spirv2operatorsGraphInputOrderTest)
 
     EXPECT_EQ(generatedOp.size(), 1);
 
-    const auto& module2 = tfsc::CreateModule(tfsc::TOSAVersion::v1_0);
+    const auto& module2 = tfsc::CreateModule();
     tfsc::tosa::Graph graph2{module2};
 
     std::vector<tfsc::tosa::ResId> inputIds;
@@ -304,7 +304,7 @@ TEST(Spirv2TosaTest, Spirv2operatorsGraphInputOrderTest)
 TEST(Spirv2TosaTest, Spirv2OperatorsGraphMultiOutputTest)
 {
     // Creating graph
-    const auto& module = tfsc::CreateModule(tfsc::TOSAVersion::v1_0);
+    const auto& module = tfsc::CreateModule();
     tfsc::tosa::Graph graph{module};
 
     // Adding FFT2D
@@ -895,8 +895,20 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorConstantTest)
     std::vector<std::unique_ptr<::tosa::TosaSerializationShape>> shapes;
     std::set<std::string> dynamicInputNames, dynamicOutputNames;
 
-    GetTosaSerializationOperator(op1, operators, tensors, shapes, dynamicInputNames, dynamicOutputNames, graphConstants);
-    GetTosaSerializationOperator(op2, operators, tensors, shapes, dynamicInputNames, dynamicOutputNames, graphConstants);
+    GetTosaSerializationOperator(op1,
+                                 operators,
+                                 tensors,
+                                 shapes,
+                                 dynamicInputNames,
+                                 dynamicOutputNames,
+                                 graphConstants);
+    GetTosaSerializationOperator(op2,
+                                 operators,
+                                 tensors,
+                                 shapes,
+                                 dynamicInputNames,
+                                 dynamicOutputNames,
+                                 graphConstants);
 
     EXPECT_EQ(operators.size(), 7);
     EXPECT_EQ(tensors.size(), 8);
@@ -967,7 +979,7 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorReshapeUsesConstShape)
 TEST(Spirv2TosaTest, GetTosaSerializationHandlerBasicTest)
 {
     // Setting up spirv::Graph
-    auto module = tfsc::CreateModule(tfsc::TOSAVersion::v1_0);
+    auto module = tfsc::CreateModule();
     tfsc::tosa::Graph graph{module};
 
     const auto& input1Id = graph.AddInput({tfsc::tosa::DataType::uint32_t, {1, 2, 3, 4}}, 0);
@@ -1001,7 +1013,7 @@ TEST(Spirv2TosaTest, GetTosaSerializationHandlerBasicTest)
 TEST(Spirv2TosaTest, GetTosaSerializationHandlerTensorNameTest)
 {
     // Test graph setup
-    auto module = tfsc::CreateModule(tfsc::TOSAVersion::v1_0);
+    auto module = tfsc::CreateModule();
     tfsc::tosa::Graph graph{module};
 
     const auto& literal2 = graph.AddTensorConstant({{2.0f, 2.0f}, tfsc::tosa::DataType::float32_t, {2}});
@@ -1072,7 +1084,7 @@ TEST(Spirv2TosaTest, GetTosaSerializationHandlerTensorNameTest)
 
 TEST(Spirv2TosaTest, GraphOpsAndOutputsPreserveTopologicalAndSlotOrder)
 {
-    auto module = tfsc::CreateModule(tfsc::TOSAVersion::v1_0);
+    auto module = tfsc::CreateModule();
     tfsc::tosa::Graph graph{module};
 
     const auto& inputReal = graph.AddInput({tfsc::tosa::DataType::float32_t, {2, 2, 2}}, 0);

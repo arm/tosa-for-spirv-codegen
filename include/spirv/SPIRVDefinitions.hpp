@@ -4,8 +4,8 @@
 //
 #pragma once
 
-#include <Module.hpp>
-#include <Tensor.hpp>
+#include <spirv/Module.hpp>
+#include <tosa/Tensor.hpp>
 
 namespace tfsc::spirv
 {

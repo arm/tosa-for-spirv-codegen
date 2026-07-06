@@ -47,7 +47,12 @@ struct ScopedPath
 fs::path MakeTempPath(const std::string& stem, const std::string& extension)
 {
     static size_t counter = 0;
-    return fs::temp_directory_path() / (stem + "_" + std::to_string(counter++) + extension);
+    fs::path candidate;
+    do
+    {
+        candidate = fs::temp_directory_path() / (stem + "_" + std::to_string(counter++) + extension);
+    } while (fs::exists(candidate));
+    return candidate;
 }
 
 void WriteBinaryFile(const fs::path& path, const std::vector<uint32_t>& data)
@@ -73,7 +78,7 @@ void WriteTextFile(const fs::path& path, const std::string& text)
 
 std::shared_ptr<spirv::Module> CreateSimpleAddModule()
 {
-    auto module = CreateModule(tfsc::TOSAVersion::v1_0);
+    auto module = CreateModule();
     Graph graph{module};
 
     const auto lhs = graph.AddInput(Tensor{DataType::uint32_t, {2}}, 0);

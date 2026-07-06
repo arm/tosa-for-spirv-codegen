@@ -233,7 +233,7 @@ std::vector<uint32_t> TosaSerializationParser::GenerateSPIRV(std::string graphNa
 
 std::shared_ptr<spirv::Module> TosaSerializationParser::GenerateSPIRVModule(const std::string graphName)
 {
-    auto module = CreateModule(m_Version);
+    auto module = CreateModule();
     auto graph = Graph(module, graphName);
 
     unsigned int bindingId = 0;

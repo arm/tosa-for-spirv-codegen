@@ -19,7 +19,7 @@ using namespace tfsc::tosa;
 
 TEST(TESTUTILS, ModuleComparator)
 {
-    auto module0 = CreateModule(TOSAVersion{});
+    auto module0 = CreateModule();
     auto graph0 = Graph(module0);
 
     auto input0 = graph0.AddInput(Tensor(DataType::int8_t, std::vector<unsigned int>{1, 1, 1, 1}), 0);
@@ -41,7 +41,7 @@ TEST(TESTUTILS, ModuleComparator)
     const auto diff0 = CompareModules(module0, module0);
     EXPECT_TRUE(diff0.empty());
 
-    auto module1 = CreateModule(TOSAVersion{});
+    auto module1 = CreateModule();
     auto graph1 = Graph(module1);
     const auto input1 = graph1.AddInput(Tensor(DataType::int8_t, std::vector<unsigned int>{1, 1, 1, 2}), 0);
 

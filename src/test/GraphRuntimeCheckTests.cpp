@@ -23,7 +23,7 @@ struct GraphErrorFixture
     ResId validInput;
 
     GraphErrorFixture()
-        : module(CreateModule(TOSAVersion::v1_0))
+        : module(CreateModule())
         , graph(std::make_unique<Graph>(module, "ErrorTestGraph"))
     {
         validInput = graph->AddInput(Tensor{DataType::int32_t, {1, 2, 3}}, 0);
@@ -145,7 +145,7 @@ TEST(GraphRuntimeChecks, AddOutputErrorResId)
 
 TEST(GraphRuntimeChecks, FinalizeGraphDoubleCall)
 {
-    auto module = CreateModule(TOSAVersion::v1_0);
+    auto module = CreateModule();
     Graph graph(module, "DoubleFinalize");
 
     Tensor t{DataType::int32_t, {1}};
@@ -166,7 +166,7 @@ TEST(GraphRuntimeChecks, FinalizeGraphDoubleCall)
 
 TEST(GraphRuntimeChecks, ErrorChainOperatorToOutput)
 {
-    auto module = CreateModule(TOSAVersion::v1_0);
+    auto module = CreateModule();
     Graph graph(module, "ErrorChain");
 
     auto input = graph.AddInput(Tensor{DataType::int32_t, {1, 2, 3}}, 0);
@@ -190,7 +190,7 @@ TEST(GraphRuntimeChecks, ErrorChainOperatorToOutput)
 
 TEST(GraphRuntimeChecks, ErrorPropagatesThroughChain)
 {
-    auto module = CreateModule(TOSAVersion::v1_0);
+    auto module = CreateModule();
     Graph graph(module, "PropagationChain");
 
     // Null input → error
@@ -209,7 +209,7 @@ TEST(GraphRuntimeChecks, ErrorPropagatesThroughChain)
 
 TEST(GraphRuntimeChecks, ValidOperatorStillWorks)
 {
-    auto module = CreateModule(TOSAVersion::v1_0);
+    auto module = CreateModule();
     Graph graph(module, "ValidOp");
 
     auto input = graph.AddInput(Tensor{DataType::int32_t, {1, 2, 3}}, 0);
@@ -231,7 +231,7 @@ TEST(GraphRuntimeChecks, ValidOperatorStillWorks)
 
 TEST(GraphRuntimeChecks, AddInputAfterFinalize)
 {
-    auto module = CreateModule(TOSAVersion::v1_0);
+    auto module = CreateModule();
     Graph graph(module, "PostFinalize");
     graph.FinalizeGraph();
 
@@ -245,7 +245,7 @@ TEST(GraphRuntimeChecks, AddInputAfterFinalize)
 
 TEST(GraphRuntimeChecks, AddOutputAfterFinalize)
 {
-    auto module = CreateModule(TOSAVersion::v1_0);
+    auto module = CreateModule();
     Graph graph(module, "PostFinalize");
 
     auto input = graph.AddInput(Tensor{DataType::int32_t, {1}}, 0);
@@ -262,7 +262,7 @@ TEST(GraphRuntimeChecks, AddOutputAfterFinalize)
 
 TEST(GraphRuntimeChecks, AddOperatorAfterFinalize)
 {
-    auto module = CreateModule(TOSAVersion::v1_0);
+    auto module = CreateModule();
     Graph graph(module, "PostFinalize");
 
     auto input = graph.AddInput(Tensor{DataType::int32_t, {1, 2, 3}}, 0);
@@ -280,7 +280,7 @@ TEST(GraphRuntimeChecks, AddOperatorAfterFinalize)
 
 TEST(GraphRuntimeChecks, AddGraphConstantAfterFinalize)
 {
-    auto module = CreateModule(TOSAVersion::v1_0);
+    auto module = CreateModule();
     Graph graph(module, "PostFinalize");
     graph.FinalizeGraph();
 
@@ -293,7 +293,7 @@ TEST(GraphRuntimeChecks, AddGraphConstantAfterFinalize)
 
 TEST(GraphRuntimeChecks, AddTensorConstantAfterFinalize)
 {
-    auto module = CreateModule(TOSAVersion::v1_0);
+    auto module = CreateModule();
     Graph graph(module, "PostFinalize");
     graph.FinalizeGraph();
 

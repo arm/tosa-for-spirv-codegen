@@ -204,5 +204,16 @@ std::shared_ptr<tfsc::spirv::Module> LoadVGFFile(const std::string& filename)
     // Disassemble and load
     std::vector<uint32_t> spirvBinary(code_view.begin(), code_view.end());
     auto disassembly = testutils::DisassembleSPIRV(spirvBinary, true);
-    return testutils::LoadSPIRVDisassembly(disassembly);
+    if (disassembly.empty())
+    {
+        throw std::runtime_error("Failed to disassemble embedded SPIR-V code from VGF file: " + filename);
+    }
+
+    auto module = testutils::LoadSPIRVDisassembly(disassembly);
+    if (module == nullptr)
+    {
+        throw std::runtime_error("Failed to parse embedded SPIR-V code from VGF file: " + filename);
+    }
+
+    return module;
 }

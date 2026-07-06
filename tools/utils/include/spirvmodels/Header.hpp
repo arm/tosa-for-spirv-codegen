@@ -8,6 +8,11 @@
 
 namespace spirvmodels
 {
+static const std::string SPIRV_BASELINE_HEADER = "               OpCapability Shader\n"
+                                                 "               OpCapability VulkanMemoryModel\n"
+                                                 "          %1 = OpExtInstImport \"TOSA.001000.1\"\n"
+                                                 "               OpMemoryModel Logical Vulkan\n";
+
 static const std::string SPIRV_HEADER = "               OpCapability Shader\n"
                                         "               OpCapability Float16\n"
                                         "               OpCapability Int64\n"
@@ -24,4 +29,4 @@ static const std::string SPIRV_HEADER = "               OpCapability Shader\n"
                                         "               OpExtension \"SPV_KHR_bfloat16\"\n"
                                         "          %1 = OpExtInstImport \"TOSA.001000.1\"\n"
                                         "               OpMemoryModel Logical Vulkan\n";
-}
+} // namespace spirvmodels
