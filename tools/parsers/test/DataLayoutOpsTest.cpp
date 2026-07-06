@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -75,8 +75,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Pad)
     auto paddingShape = std::make_unique<TosaSerializationShape>(paddingName, static_cast<uint32_t>(4), paddingBytes);
     shapes.push_back(std::move(paddingShape));
     auto paddingOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST_SHAPE,
-                                                                       Attribute::Attribute_ConstShapeAttribute,
-                                                                       nullptr,
+                                                                       TosaConstShapeAttribute{},
                                                                        std::vector<std::string>{},
                                                                        std::vector<std::string>{paddingName},
                                                                        TosaOpLocation{});
@@ -99,8 +98,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Pad)
                                                                      std::vector<uint8_t>{1});
     tensors.push_back(std::move(pad_constTensor));
     auto pad_constOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                         Attribute::Attribute_NONE,
-                                                                         nullptr,
+                                                                         TosaNoneAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{pad_constName},
                                                                          TosaOpLocation{});
@@ -112,8 +110,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Pad)
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(
         Op::Op_PAD,
-        Attribute::Attribute_NONE,
-        nullptr,
+        TosaNoneAttribute{},
         std::vector<std::string>{input1Name, paddingName, pad_constName},
         std::vector<std::string>{outputName},
         TosaOpLocation{});
@@ -149,8 +146,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Reshape)
     auto shapeShape = std::make_unique<TosaSerializationShape>(shapeName, static_cast<uint32_t>(4), shapeBytes);
     shapes.push_back(std::move(shapeShape));
     auto shapeOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST_SHAPE,
-                                                                     Attribute::Attribute_ConstShapeAttribute,
-                                                                     nullptr,
+                                                                     TosaConstShapeAttribute{},
                                                                      std::vector<std::string>{},
                                                                      std::vector<std::string>{shapeName},
                                                                      TosaOpLocation{});
@@ -171,8 +167,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Reshape)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_RESHAPE,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, shapeName},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -255,8 +250,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Slice)
     auto startShape = std::make_unique<TosaSerializationShape>(startName, static_cast<uint32_t>(4), startBytes);
     shapes.push_back(std::move(startShape));
     auto startOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST_SHAPE,
-                                                                     Attribute::Attribute_ConstShapeAttribute,
-                                                                     nullptr,
+                                                                     TosaConstShapeAttribute{},
                                                                      std::vector<std::string>{},
                                                                      std::vector<std::string>{startName},
                                                                      TosaOpLocation{});
@@ -268,8 +262,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Slice)
     auto sizeShape = std::make_unique<TosaSerializationShape>(sizeName, static_cast<uint32_t>(4), sizeBytes);
     shapes.push_back(std::move(sizeShape));
     auto sizeOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST_SHAPE,
-                                                                    Attribute::Attribute_ConstShapeAttribute,
-                                                                    nullptr,
+                                                                    TosaConstShapeAttribute{},
                                                                     std::vector<std::string>{},
                                                                     std::vector<std::string>{sizeName},
                                                                     TosaOpLocation{});
@@ -291,8 +284,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Slice)
     // Create Operator
     auto op =
         std::make_unique<tosa::TosaSerializationOperator>(Op::Op_SLICE,
-                                                          Attribute::Attribute_NONE,
-                                                          nullptr,
+                                                          TosaNoneAttribute{},
                                                           std::vector<std::string>{input1Name, startName, sizeName},
                                                           std::vector<std::string>{outputName},
                                                           TosaOpLocation{});
@@ -329,8 +321,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Tile)
         std::make_unique<TosaSerializationShape>(multiplesName, static_cast<uint32_t>(4), multiplesBytes);
     shapes.push_back(std::move(multiplesShape));
     auto multiplesOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST_SHAPE,
-                                                                         Attribute::Attribute_ConstShapeAttribute,
-                                                                         nullptr,
+                                                                         TosaConstShapeAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{multiplesName},
                                                                          TosaOpLocation{});
@@ -351,8 +342,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Tile)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_TILE,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, multiplesName},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});

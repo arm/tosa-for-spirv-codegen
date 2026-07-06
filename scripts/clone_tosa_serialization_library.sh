@@ -11,7 +11,7 @@ TOSA_TOOLS_DIR=$EXTERNAL_DIR/tosa-tools
 
 rm -rf $TOSA_TOOLS_DIR
 
-TOSA_SERIALIZATION_LIB_REVISION="988e56145ab66d802ce4a32fa31c0c76e5c801f9" # Released with TOSA Software v2025.11.0
+TOSA_SERIALIZATION_LIB_REVISION="5cb61332666c6d1ee56ef4c227b20e91a9c3cc0c" # Released with TOSA Software v2026.05.0
 
 echo "+++ Cloning TOSA Serialization Library"
 git clone "https://gitlab.arm.com/tosa/tosa-tools.git" $TOSA_TOOLS_DIR

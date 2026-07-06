@@ -36,8 +36,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Cast)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CAST,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{inputName},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -100,8 +99,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Rescale)
                                                                       std::vector<uint8_t>{{1, 0, 0, 0}});
     tensors.push_back(std::move(multiplierTensor));
     auto multiplierOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                          Attribute::Attribute_NONE,
-                                                                          nullptr,
+                                                                          TosaNoneAttribute{},
                                                                           std::vector<std::string>{},
                                                                           std::vector<std::string>{multiplierName},
                                                                           TosaOpLocation{});
@@ -110,8 +108,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Rescale)
         std::make_unique<TosaSerializationTensor>(shiftName, shiftShape, DType::DType_INT8, std::vector<uint8_t>{1});
     tensors.push_back(std::move(shiftTensor));
     auto shiftOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                     Attribute::Attribute_NONE,
-                                                                     nullptr,
+                                                                     TosaNoneAttribute{},
                                                                      std::vector<std::string>{},
                                                                      std::vector<std::string>{shiftName},
                                                                      TosaOpLocation{});
@@ -122,8 +119,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Rescale)
                                                                     std::vector<uint8_t>{1});
     tensors.push_back(std::move(input_zpTensor));
     auto input_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                        Attribute::Attribute_NONE,
-                                                                        nullptr,
+                                                                        TosaNoneAttribute{},
                                                                         std::vector<std::string>{},
                                                                         std::vector<std::string>{input_zpName},
                                                                         TosaOpLocation{});
@@ -134,8 +130,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Rescale)
                                                                      std::vector<uint8_t>{1});
     tensors.push_back(std::move(output_zpTensor));
     auto output_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                         Attribute::Attribute_NONE,
-                                                                         nullptr,
+                                                                         TosaNoneAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{output_zpName},
                                                                          TosaOpLocation{});

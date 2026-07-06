@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -47,8 +47,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Select)
     // Create Operator
     auto op =
         std::make_unique<tosa::TosaSerializationOperator>(Op::Op_SELECT,
-                                                          Attribute::Attribute_NONE,
-                                                          nullptr,
+                                                          TosaNoneAttribute{},
                                                           std::vector<std::string>{input1Name, input2Name, input3Name},
                                                           std::vector<std::string>{outputName},
                                                           TosaOpLocation{});

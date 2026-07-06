@@ -11,6 +11,7 @@
 
 #include <argparse.hpp>
 
+#include <exception>
 #include <iostream>
 #include <string>
 
@@ -67,7 +68,16 @@ int RunComparisonTool(const int argc, char** argv)
     const std::string lhsPath = parser.get("lhs");
     const std::string rhsPath = parser.get("rhs");
 
-    const auto lhsModule = ParseSpirvFile(lhsPath);
+    std::shared_ptr<spirv::Module> lhsModule;
+    try
+    {
+        lhsModule = ParseSpirvFile(lhsPath);
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << "Error: failed to parse file: " << lhsPath << ": " << e.what() << std::endl;
+        return EXIT_FAILURE;
+    }
 
     if (!lhsModule)
     {
@@ -83,7 +93,16 @@ int RunComparisonTool(const int argc, char** argv)
         return EXIT_SUCCESS;
     }
 
-    const auto rhsModule = ParseSpirvFile(rhsPath);
+    std::shared_ptr<spirv::Module> rhsModule;
+    try
+    {
+        rhsModule = ParseSpirvFile(rhsPath);
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << "Error: failed to parse file: " << rhsPath << ": " << e.what() << std::endl;
+        return EXIT_FAILURE;
+    }
     if (!rhsModule)
     {
         std::cerr << "Error: failed to load one or both modules." << std::endl;

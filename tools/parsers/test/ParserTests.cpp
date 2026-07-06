@@ -81,8 +81,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, ConstInputOpTest)
         std::vector<uint8_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15});
     tensors.push_back(std::move(weightTensor));
     auto weightOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                      Attribute::Attribute_NONE,
-                                                                      nullptr,
+                                                                      TosaNoneAttribute{},
                                                                       std::vector<std::string>{},
                                                                       std::vector<std::string>{weightName},
                                                                       TosaOpLocation{});
@@ -95,8 +94,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, ConstInputOpTest)
                                                   std::vector<uint8_t>{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
     tensors.push_back(std::move(biasTensor));
     auto biasOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                    Attribute::Attribute_NONE,
-                                                                    nullptr,
+                                                                    TosaNoneAttribute{},
                                                                     std::vector<std::string>{},
                                                                     std::vector<std::string>{biasName},
                                                                     TosaOpLocation{});
@@ -107,8 +105,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, ConstInputOpTest)
                                                                     std::vector<uint8_t>{1});
     tensors.push_back(std::move(input_zpTensor));
     auto input_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                        Attribute::Attribute_NONE,
-                                                                        nullptr,
+                                                                        TosaNoneAttribute{},
                                                                         std::vector<std::string>{},
                                                                         std::vector<std::string>{input_zpName},
                                                                         TosaOpLocation{});
@@ -120,8 +117,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, ConstInputOpTest)
                                                                      std::vector<uint8_t>{1});
     tensors.push_back(std::move(weight_zpTensor));
     auto weight_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                         Attribute::Attribute_NONE,
-                                                                         nullptr,
+                                                                         TosaNoneAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{weight_zpName},
                                                                          TosaOpLocation{});
@@ -140,8 +136,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, ConstInputOpTest)
     tensors.push_back(std::move(multiplierTensor));
 
     auto multiplierOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                          Attribute::Attribute_NONE,
-                                                                          nullptr,
+                                                                          TosaNoneAttribute{},
                                                                           std::vector<std::string>{},
                                                                           std::vector<std::string>{multiplierName},
                                                                           TosaOpLocation{});
@@ -152,8 +147,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, ConstInputOpTest)
     tensors.push_back(std::move(shiftTensor));
 
     auto shiftOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                     Attribute::Attribute_NONE,
-                                                                     nullptr,
+                                                                     TosaNoneAttribute{},
                                                                      std::vector<std::string>{},
                                                                      std::vector<std::string>{shiftName},
                                                                      TosaOpLocation{});
@@ -167,8 +161,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, ConstInputOpTest)
 
     auto input_zpRescaleOp =
         std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                          Attribute::Attribute_NONE,
-                                                          nullptr,
+                                                          TosaNoneAttribute{},
                                                           std::vector<std::string>{},
                                                           std::vector<std::string>{input_zpRescaleName},
                                                           TosaOpLocation{});
@@ -180,8 +173,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, ConstInputOpTest)
                                                                      std::vector<uint8_t>{1});
     tensors.push_back(std::move(output_zpTensor));
     auto output_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                         Attribute::Attribute_NONE,
-                                                                         nullptr,
+                                                                         TosaNoneAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{output_zpName},
                                                                          TosaOpLocation{});
@@ -241,8 +233,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, UnsupportedOperator)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_UNKNOWN,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{},
                                                                 std::vector<std::string>{},
                                                                 TosaOpLocation{});
@@ -439,8 +430,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DRescaleConv2DModel()
         std::vector<uint8_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15});
     tensors.push_back(std::move(weightTensor));
     auto weightOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                      Attribute::Attribute_NONE,
-                                                                      nullptr,
+                                                                      TosaNoneAttribute{},
                                                                       std::vector<std::string>{},
                                                                       std::vector<std::string>{weightName},
                                                                       TosaOpLocation{});
@@ -453,8 +443,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DRescaleConv2DModel()
                                                   std::vector<uint8_t>{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
     tensors.push_back(std::move(biasTensor));
     auto biasOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                    Attribute::Attribute_NONE,
-                                                                    nullptr,
+                                                                    TosaNoneAttribute{},
                                                                     std::vector<std::string>{},
                                                                     std::vector<std::string>{biasName},
                                                                     TosaOpLocation{});
@@ -466,8 +455,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DRescaleConv2DModel()
                                                                     std::vector<uint8_t>{1});
     tensors.push_back(std::move(input_zpTensor));
     auto input_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                        Attribute::Attribute_NONE,
-                                                                        nullptr,
+                                                                        TosaNoneAttribute{},
                                                                         std::vector<std::string>{},
                                                                         std::vector<std::string>{input_zpName},
                                                                         TosaOpLocation{});
@@ -479,8 +467,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DRescaleConv2DModel()
                                                                      std::vector<uint8_t>{1});
     tensors.push_back(std::move(weight_zpTensor));
     auto weight_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                         Attribute::Attribute_NONE,
-                                                                         nullptr,
+                                                                         TosaNoneAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{weight_zpName},
                                                                          TosaOpLocation{});
@@ -499,8 +486,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DRescaleConv2DModel()
     tensors.push_back(std::move(multiplierTensor));
 
     auto multiplierOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                          Attribute::Attribute_NONE,
-                                                                          nullptr,
+                                                                          TosaNoneAttribute{},
                                                                           std::vector<std::string>{},
                                                                           std::vector<std::string>{multiplierName},
                                                                           TosaOpLocation{});
@@ -511,8 +497,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DRescaleConv2DModel()
     tensors.push_back(std::move(shiftTensor));
 
     auto shiftOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                     Attribute::Attribute_NONE,
-                                                                     nullptr,
+                                                                     TosaNoneAttribute{},
                                                                      std::vector<std::string>{},
                                                                      std::vector<std::string>{shiftName},
                                                                      TosaOpLocation{});
@@ -526,8 +511,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DRescaleConv2DModel()
 
     auto input_zpRescaleOp =
         std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                          Attribute::Attribute_NONE,
-                                                          nullptr,
+                                                          TosaNoneAttribute{},
                                                           std::vector<std::string>{},
                                                           std::vector<std::string>{input_zpRescaleName},
                                                           TosaOpLocation{});
@@ -539,8 +523,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DRescaleConv2DModel()
                                                                      std::vector<uint8_t>{1});
     tensors.push_back(std::move(output_zpTensor));
     auto output_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                         Attribute::Attribute_NONE,
-                                                                         nullptr,
+                                                                         TosaNoneAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{output_zpName},
                                                                          TosaOpLocation{});
@@ -651,8 +634,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, InvalidBlockInputOutputConnectWithIdentity)
         std::vector<uint8_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15});
     tensors.push_back(std::move(weightTensor));
     auto weightOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                      Attribute::Attribute_NONE,
-                                                                      nullptr,
+                                                                      TosaNoneAttribute{},
                                                                       std::vector<std::string>{},
                                                                       std::vector<std::string>{weightName},
                                                                       TosaOpLocation{});
@@ -665,8 +647,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, InvalidBlockInputOutputConnectWithIdentity)
                                                   std::vector<uint8_t>{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
     tensors.push_back(std::move(biasTensor));
     auto biasOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                    Attribute::Attribute_NONE,
-                                                                    nullptr,
+                                                                    TosaNoneAttribute{},
                                                                     std::vector<std::string>{},
                                                                     std::vector<std::string>{biasName},
                                                                     TosaOpLocation{});
@@ -677,8 +658,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, InvalidBlockInputOutputConnectWithIdentity)
                                                                     std::vector<uint8_t>{1});
     tensors.push_back(std::move(input_zpTensor));
     auto input_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                        Attribute::Attribute_NONE,
-                                                                        nullptr,
+                                                                        TosaNoneAttribute{},
                                                                         std::vector<std::string>{},
                                                                         std::vector<std::string>{input_zpName},
                                                                         TosaOpLocation{});
@@ -690,8 +670,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, InvalidBlockInputOutputConnectWithIdentity)
                                                                      std::vector<uint8_t>{1});
     tensors.push_back(std::move(weight_zpTensor));
     auto weight_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                         Attribute::Attribute_NONE,
-                                                                         nullptr,
+                                                                         TosaNoneAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{weight_zpName},
                                                                          TosaOpLocation{});
@@ -708,16 +687,14 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, InvalidBlockInputOutputConnectWithIdentity)
     // Create Identity Operators
     auto identity1 =
         std::make_unique<tosa::TosaSerializationOperator>(Op::Op_IDENTITY,
-                                                          Attribute::Attribute_NONE,
-                                                          nullptr,
+                                                          TosaNoneAttribute{},
                                                           std::vector<std::string>{inputName},
                                                           std::vector<std::string>{identityInterTensorName},
                                                           TosaOpLocation{});
     ops.push_back(std::move(identity1));
     auto identity2 =
         std::make_unique<tosa::TosaSerializationOperator>(Op::Op_IDENTITY,
-                                                          Attribute::Attribute_NONE,
-                                                          nullptr,
+                                                          TosaNoneAttribute{},
                                                           std::vector<std::string>{inputName},
                                                           std::vector<std::string>{identityInterTensorName},
                                                           TosaOpLocation{});
@@ -797,8 +774,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorIdentityConv2DIdentityMode
         std::vector<uint8_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15});
     tensors.push_back(std::move(weightTensor));
     auto weightOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                      Attribute::Attribute_NONE,
-                                                                      nullptr,
+                                                                      TosaNoneAttribute{},
                                                                       std::vector<std::string>{},
                                                                       std::vector<std::string>{conv2DWeightsName},
                                                                       TosaOpLocation{});
@@ -810,8 +786,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorIdentityConv2DIdentityMode
                                                   std::vector<uint8_t>{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
     tensors.push_back(std::move(biasTensor));
     auto biasOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                    Attribute::Attribute_NONE,
-                                                                    nullptr,
+                                                                    TosaNoneAttribute{},
                                                                     std::vector<std::string>{},
                                                                     std::vector<std::string>{conv2DBiasName},
                                                                     TosaOpLocation{});
@@ -822,8 +797,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorIdentityConv2DIdentityMode
                                                                     std::vector<uint8_t>{1});
     tensors.push_back(std::move(input_zpTensor));
     auto input_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                        Attribute::Attribute_NONE,
-                                                                        nullptr,
+                                                                        TosaNoneAttribute{},
                                                                         std::vector<std::string>{},
                                                                         std::vector<std::string>{input_zpName},
                                                                         TosaOpLocation{});
@@ -834,8 +808,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorIdentityConv2DIdentityMode
                                                                      std::vector<uint8_t>{1});
     tensors.push_back(std::move(weight_zpTensor));
     auto weight_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                         Attribute::Attribute_NONE,
-                                                                         nullptr,
+                                                                         TosaNoneAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{weight_zpName},
                                                                          TosaOpLocation{});
@@ -854,8 +827,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorIdentityConv2DIdentityMode
 
     // Create Operators Conv2D, Rescale, Conv2D
     auto identity1 = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_IDENTITY,
-                                                                       Attribute::Attribute_NONE,
-                                                                       nullptr,
+                                                                       TosaNoneAttribute{},
                                                                        std::vector<std::string>{identity1InputName},
                                                                        std::vector<std::string>{identity1OutputName},
                                                                        TosaOpLocation{});
@@ -872,8 +844,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorIdentityConv2DIdentityMode
     ops.push_back(std::move(conv2d));
 
     auto identity2 = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_IDENTITY,
-                                                                       Attribute::Attribute_NONE,
-                                                                       nullptr,
+                                                                       TosaNoneAttribute{},
                                                                        std::vector<std::string>{identity2InputName},
                                                                        std::vector<std::string>{identity2OutputName},
                                                                        TosaOpLocation{});
@@ -979,8 +950,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityConv2DModel(
     tensors.push_back(std::move(weightTensor));
 
     auto weightOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                      Attribute::Attribute_NONE,
-                                                                      nullptr,
+                                                                      TosaNoneAttribute{},
                                                                       std::vector<std::string>{},
                                                                       std::vector<std::string>{weightName},
                                                                       TosaOpLocation{});
@@ -994,8 +964,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityConv2DModel(
     tensors.push_back(std::move(biasTensor));
 
     auto biasOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                    Attribute::Attribute_NONE,
-                                                                    nullptr,
+                                                                    TosaNoneAttribute{},
                                                                     std::vector<std::string>{},
                                                                     std::vector<std::string>{biasName},
                                                                     TosaOpLocation{});
@@ -1007,8 +976,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityConv2DModel(
                                                                     std::vector<uint8_t>{1});
     tensors.push_back(std::move(input_zpTensor));
     auto input_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                        Attribute::Attribute_NONE,
-                                                                        nullptr,
+                                                                        TosaNoneAttribute{},
                                                                         std::vector<std::string>{},
                                                                         std::vector<std::string>{input_zpName},
                                                                         TosaOpLocation{});
@@ -1020,8 +988,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityConv2DModel(
                                                                      std::vector<uint8_t>{1});
     tensors.push_back(std::move(weight_zpTensor));
     auto weight_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                         Attribute::Attribute_NONE,
-                                                                         nullptr,
+                                                                         TosaNoneAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{weight_zpName},
                                                                          TosaOpLocation{});
@@ -1056,8 +1023,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityConv2DModel(
     tensors.push_back(std::move(multiplierTensor));
 
     auto multiplierOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                          Attribute::Attribute_NONE,
-                                                                          nullptr,
+                                                                          TosaNoneAttribute{},
                                                                           std::vector<std::string>{},
                                                                           std::vector<std::string>{multiplierName},
                                                                           TosaOpLocation{});
@@ -1068,8 +1034,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityConv2DModel(
     tensors.push_back(std::move(shiftTensor));
 
     auto shiftOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                     Attribute::Attribute_NONE,
-                                                                     nullptr,
+                                                                     TosaNoneAttribute{},
                                                                      std::vector<std::string>{},
                                                                      std::vector<std::string>{shiftName},
                                                                      TosaOpLocation{});
@@ -1081,8 +1046,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityConv2DModel(
                                                                      std::vector<uint8_t>{1});
     tensors.push_back(std::move(output_zpTensor));
     auto output_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                         Attribute::Attribute_NONE,
-                                                                         nullptr,
+                                                                         TosaNoneAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{output_zpName},
                                                                          TosaOpLocation{});
@@ -1096,8 +1060,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityConv2DModel(
 
     auto input_zpRescaleOp =
         std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                          Attribute::Attribute_NONE,
-                                                          nullptr,
+                                                          TosaNoneAttribute{},
                                                           std::vector<std::string>{},
                                                           std::vector<std::string>{input_zpRescaleName},
                                                           TosaOpLocation{});
@@ -1113,8 +1076,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityConv2DModel(
         TosaOpLocation{});
     ops.push_back(std::move(conv2d));
     auto identity1 = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_IDENTITY,
-                                                                       Attribute::Attribute_NONE,
-                                                                       nullptr,
+                                                                       TosaNoneAttribute{},
                                                                        std::vector<std::string>{identityInName},
                                                                        std::vector<std::string>{identityOutName},
                                                                        TosaOpLocation{});
@@ -1239,8 +1201,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityOutputConv2D
         std::vector<uint8_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15});
     tensors.push_back(std::move(weightTensor));
     auto weightOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                      Attribute::Attribute_NONE,
-                                                                      nullptr,
+                                                                      TosaNoneAttribute{},
                                                                       std::vector<std::string>{},
                                                                       std::vector<std::string>{weightName},
                                                                       TosaOpLocation{});
@@ -1253,8 +1214,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityOutputConv2D
                                                   std::vector<uint8_t>{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
     tensors.push_back(std::move(biasTensor));
     auto biasOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                    Attribute::Attribute_NONE,
-                                                                    nullptr,
+                                                                    TosaNoneAttribute{},
                                                                     std::vector<std::string>{},
                                                                     std::vector<std::string>{biasName},
                                                                     TosaOpLocation{});
@@ -1266,8 +1226,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityOutputConv2D
                                                                     std::vector<uint8_t>{1});
     tensors.push_back(std::move(input_zpTensor));
     auto input_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                        Attribute::Attribute_NONE,
-                                                                        nullptr,
+                                                                        TosaNoneAttribute{},
                                                                         std::vector<std::string>{},
                                                                         std::vector<std::string>{input_zpName},
                                                                         TosaOpLocation{});
@@ -1279,8 +1238,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityOutputConv2D
                                                                      std::vector<uint8_t>{1});
     tensors.push_back(std::move(weight_zpTensor));
     auto weight_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                         Attribute::Attribute_NONE,
-                                                                         nullptr,
+                                                                         TosaNoneAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{weight_zpName},
                                                                          TosaOpLocation{});
@@ -1320,8 +1278,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityOutputConv2D
     tensors.push_back(std::move(multiplierTensor));
 
     auto multiplierOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                          Attribute::Attribute_NONE,
-                                                                          nullptr,
+                                                                          TosaNoneAttribute{},
                                                                           std::vector<std::string>{},
                                                                           std::vector<std::string>{multiplierName},
                                                                           TosaOpLocation{});
@@ -1332,8 +1289,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityOutputConv2D
     tensors.push_back(std::move(shiftTensor));
 
     auto shiftOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                     Attribute::Attribute_NONE,
-                                                                     nullptr,
+                                                                     TosaNoneAttribute{},
                                                                      std::vector<std::string>{},
                                                                      std::vector<std::string>{shiftName},
                                                                      TosaOpLocation{});
@@ -1345,8 +1301,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityOutputConv2D
                                                                      std::vector<uint8_t>{1});
     tensors.push_back(std::move(output_zpTensor));
     auto output_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                         Attribute::Attribute_NONE,
-                                                                         nullptr,
+                                                                         TosaNoneAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{output_zpName},
                                                                          TosaOpLocation{});
@@ -1360,8 +1315,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityOutputConv2D
 
     auto input_zpRescaleOp =
         std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                          Attribute::Attribute_NONE,
-                                                          nullptr,
+                                                          TosaNoneAttribute{},
                                                           std::vector<std::string>{},
                                                           std::vector<std::string>{input_zpRescaleName},
                                                           TosaOpLocation{});
@@ -1377,15 +1331,13 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorConv2DIdentityOutputConv2D
         TosaOpLocation{});
     ops.push_back(std::move(conv2d));
     auto identity1 = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_IDENTITY,
-                                                                       Attribute::Attribute_NONE,
-                                                                       nullptr,
+                                                                       TosaNoneAttribute{},
                                                                        std::vector<std::string>{identity1InName},
                                                                        std::vector<std::string>{identity1OutName},
                                                                        TosaOpLocation{});
     ops.push_back(std::move(identity1));
     auto identity2 = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_IDENTITY,
-                                                                       Attribute::Attribute_NONE,
-                                                                       nullptr,
+                                                                       TosaNoneAttribute{},
                                                                        std::vector<std::string>{identity1OutName},
                                                                        std::vector<std::string>{identity2OutName},
                                                                        TosaOpLocation{});
@@ -1460,8 +1412,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, EmptyTensor)
 
     // Create an Add model block.
     auto addOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_ADD,
-                                                                   Attribute::Attribute_AddAttribute,
-                                                                   nullptr,
+                                                                   TosaAddAttribute{},
                                                                    std::vector<std::string>{input1Name, input2Name},
                                                                    std::vector<std::string>{outputName},
                                                                    TosaOpLocation{});

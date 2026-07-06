@@ -6,11 +6,11 @@
 #include <AssemblyUtils.hpp>
 #include <ModelParsers.hpp>
 #include <TosaSerializationParser.hpp>
+#include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <tosa_serialization_handler.h>
 #include <vgf/decoder.hpp>
-
 constexpr uint32_t SPIRV_MAGIC = 0x07230203;
 
 std::shared_ptr<tfsc::spirv::Module> LoadSPIRV(const std::string& filename)
@@ -123,7 +123,7 @@ std::shared_ptr<tfsc::spirv::Module> LoadVGFFile(const std::string& filename)
 
     // Determine file size
     vgf_file.seekg(0, std::ios_base::end);
-    std::streampos file_size = vgf_file.tellg();
+    std::streamoff file_size = vgf_file.tellg();
     vgf_file.seekg(0, std::ios_base::beg);
 
     // Validate header size
@@ -143,7 +143,14 @@ std::shared_ptr<tfsc::spirv::Module> LoadVGFFile(const std::string& filename)
     }
 
     // Decode header
-    std::unique_ptr<vgflib::HeaderDecoder> header_decoder = vgflib::CreateHeaderDecoder(header_mem.data());
+    std::unique_ptr<vgflib::HeaderDecoder> header_decoder =
+        vgflib::CreateHeaderDecoder(header_mem.data(),
+                                    static_cast<uint64_t>(header_mem.size()),
+                                    static_cast<uint64_t>(file_size));
+    if (!header_decoder)
+    {
+        throw std::runtime_error("Failed to decode VGF header from file: " + filename);
+    }
 
     // Read module table
     size_t table_size = header_decoder->GetModuleTableSize();
@@ -159,7 +166,13 @@ std::shared_ptr<tfsc::spirv::Module> LoadVGFFile(const std::string& filename)
     // Decode modules
     std::vector<char> decoder_mem(vgflib::ModuleTableDecoderSize());
     vgflib::ModuleTableDecoder* modules_decoder =
-        vgflib::CreateModuleTableDecoderInPlace(module_table_data.data(), decoder_mem.data());
+        vgflib::CreateModuleTableDecoderInPlace(module_table_data.data(),
+                                                static_cast<uint64_t>(module_table_data.size()),
+                                                decoder_mem.data());
+    if (!modules_decoder)
+    {
+        throw std::runtime_error("Failed to decode VGF module table from file: " + filename);
+    }
 
     // Validate module count
     size_t module_count = modules_decoder->size();
@@ -176,13 +189,13 @@ std::shared_ptr<tfsc::spirv::Module> LoadVGFFile(const std::string& filename)
     }
 
     // Ensure SPIR-V is present
-    if (!modules_decoder->hasSPIRV(0))
+    if (!modules_decoder->isSPIRV(0))
     {
         throw std::runtime_error("Module 0 in VGF file '" + filename + "' does not contain embedded SPIR-V code");
     }
 
     // Verify code size
-    auto code_view = modules_decoder->getModuleCode(0);
+    auto code_view = modules_decoder->getSPIRVModuleCode(0);
     if (code_view.size() == 0)
     {
         throw std::runtime_error("SPIR-V code for module 0 in VGF file '" + filename + "' is empty");

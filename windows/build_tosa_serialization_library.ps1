@@ -1,5 +1,5 @@
 #
-# Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
@@ -19,7 +19,7 @@ if (Test-Path $TosaSerBuildDir) { Remove-Item -Recurse -Force $TosaSerBuildDir }
 New-Item -ItemType Directory -Path $TosaSerBuildDir | Out-Null
 Push-Location $TosaSerBuildDir
 
-$CMakeArgs = @("-DBUILD_TESTS=ON")
+$CMakeArgs = @("-DBUILD_TESTS=OFF", "-DTOSA_BUILD_GRAPH_TOOLS=OFF")
 if ($env:OS -notlike "*Windows_NT*") { $env:CXXFLAGS = "-fPIC" }
 
 # Patch attribute.def includes for MSVC

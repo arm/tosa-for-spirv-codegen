@@ -39,7 +39,7 @@ bool IsTensorConstant(TosaSerializationBasicBlock* block, const std::string_view
 {
     for (const auto& op : block->GetOperators())
     {
-        for (const auto& outputTensorName : op->GetOutputTensorNames())
+        for (const auto& outputTensorName : op->GetOutputNames())
         {
             if (outputTensorName == tensorName)
             {
@@ -109,14 +109,14 @@ ResId TosaSerializationParser::ParseConstantShape(const std::string& shapeName, 
 
 void TosaSerializationParser::ParseConstantOp(TosaSerializationOperator* op, Graph& graph)
 {
-    const auto& outs = op->GetOutputTensorNames();
+    const auto& outs = op->GetOutputNames();
     if (outs.size() != 1)
     {
         throw std::runtime_error("ParseConstantOp: constant op must have exactly one output tensor; got " +
                                  std::to_string(outs.size()) + ".");
     }
 
-    const auto& tensorName = op->GetOutputTensorNames()[0];
+    const auto& tensorName = op->GetOutputNames()[0];
     if (m_OpNameResIdMap.find(tensorName) != m_OpNameResIdMap.end())
     {
         throw std::runtime_error("ParseConstantOp: tensor name already exists in m_OpNameResIdMap: " + tensorName);
@@ -299,8 +299,8 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         return;
     }
 
-    std::vector<std::string>& inputNames = op->GetInputTensorNames();
-    std::vector<std::string>& outputNames = op->GetOutputTensorNames();
+    std::vector<std::string>& inputNames = op->GetInputNames();
+    std::vector<std::string>& outputNames = op->GetOutputNames();
 
     if (flatbufferEnum == Op_IDENTITY)
     {
@@ -311,8 +311,8 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
 
     if (flatbufferEnum == Op_RESHAPE)
     {
-        const auto& inputNames = op->GetInputTensorNames();
-        const auto& outputNames = op->GetOutputTensorNames();
+        const auto& inputNames = op->GetInputNames();
+        const auto& outputNames = op->GetOutputNames();
 
         // second input _should_ be the shape‐constant name
         const std::string& shapeName = inputNames[1];
@@ -476,7 +476,7 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
                 return value;
             };
 
-            TosaClampAttribute attribute = op->GetAttribute();
+            TosaClampAttribute attribute(op->GetAttribute());
 
             auto minVal = attribute.min_val();
             auto maxVal = attribute.max_val();
@@ -515,58 +515,58 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_ReduceAllAttribute:
         {
-            TosaReduceAllAttribute attribute = op->GetAttribute();
+            TosaReduceAllAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.axis());
             break;
         }
         case Attribute_ReduceAnyAttribute:
         {
-            TosaReduceAnyAttribute attribute = op->GetAttribute();
+            TosaReduceAnyAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.axis());
             break;
         }
         case Attribute_ReduceMaxAttribute:
         {
-            TosaReduceMaxAttribute attribute = op->GetAttribute();
+            TosaReduceMaxAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.axis());
             attributes.emplace_back(static_cast<int32_t>(attribute.nan_mode()));
             break;
         }
         case Attribute_ReduceMinAttribute:
         {
-            TosaReduceMinAttribute attribute = op->GetAttribute();
+            TosaReduceMinAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.axis());
             attributes.emplace_back(static_cast<int32_t>(attribute.nan_mode()));
             break;
         }
         case Attribute_ReduceProductAttribute:
         {
-            TosaReduceProductAttribute attribute = op->GetAttribute();
+            TosaReduceProductAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.axis());
             break;
         }
         case Attribute_ReduceSumAttribute:
         {
-            TosaReduceSumAttribute attribute = op->GetAttribute();
+            TosaReduceSumAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.axis());
             break;
         }
         case Attribute_ReverseAttribute:
         {
-            TosaReverseAttribute attribute = op->GetAttribute();
+            TosaReverseAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.axis());
             break;
         }
         case Attribute_ArgMaxAttribute:
         {
-            TosaArgMaxAttribute attribute = op->GetAttribute();
+            TosaArgMaxAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.axis());
             attributes.emplace_back(static_cast<int32_t>(attribute.nan_mode()));
             break;
         }
         case Attribute_AvgPool2dAttribute:
         {
-            TosaAvgPool2dAttribute attribute = op->GetAttribute();
+            TosaAvgPool2dAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.kernel());
             attributes.emplace_back(attribute.stride());
             attributes.emplace_back(attribute.pad());
@@ -575,7 +575,7 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_MaxPool2dAttribute:
         {
-            TosaMaxPool2dAttribute attribute = op->GetAttribute();
+            TosaMaxPool2dAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.kernel());
             attributes.emplace_back(attribute.stride());
             attributes.emplace_back(attribute.pad());
@@ -584,38 +584,38 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_MinimumAttribute:
         {
-            TosaMinimumAttribute attribute = op->GetAttribute();
+            TosaMinimumAttribute attribute(op->GetAttribute());
             attributes.emplace_back(static_cast<int32_t>(attribute.nan_mode()));
             break;
         }
         case Attribute_MaximumAttribute:
         {
-            TosaMaximumAttribute attribute = op->GetAttribute();
+            TosaMaximumAttribute attribute(op->GetAttribute());
             attributes.emplace_back(static_cast<int32_t>(attribute.nan_mode()));
             break;
         }
         case Attribute_ConcatAttribute:
         {
-            TosaConcatAttribute attribute = op->GetAttribute();
+            TosaConcatAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.axis());
             break;
         }
         case Attribute_FFT2dAttribute:
         {
-            TosaFFT2dAttribute attribute = op->GetAttribute();
+            TosaFFT2dAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.inverse());
             attributes.emplace_back(attribute.local_bound());
             break;
         }
         case Attribute_RFFT2dAttribute:
         {
-            TosaFFT2dAttribute attribute = op->GetAttribute();
+            TosaRFFT2dAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.local_bound());
             break;
         }
         case Attribute_Conv2dAttribute:
         {
-            TosaConv2dAttribute attribute = op->GetAttribute();
+            TosaConv2dAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.pad());
             attributes.emplace_back(attribute.stride());
             attributes.emplace_back(attribute.dilation());
@@ -625,7 +625,7 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_Conv3dAttribute:
         {
-            TosaConv3dAttribute attribute = op->GetAttribute();
+            TosaConv3dAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.pad());
             attributes.emplace_back(attribute.stride());
             attributes.emplace_back(attribute.dilation());
@@ -635,7 +635,7 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_TransposeConv2dAttribute:
         {
-            TosaTransposeConv2dAttribute attribute = op->GetAttribute();
+            TosaTransposeConv2dAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.out_pad());
             attributes.emplace_back(attribute.stride());
             attributes.emplace_back(DTypeToInt(attribute.acc_type()));
@@ -644,7 +644,7 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_DepthwiseConv2dAttribute:
         {
-            TosaDepthwiseConv2dAttribute attribute = op->GetAttribute();
+            TosaDepthwiseConv2dAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.pad());
             attributes.emplace_back(attribute.stride());
             attributes.emplace_back(attribute.dilation());
@@ -655,13 +655,13 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_ArithmeticRightShiftAttribute:
         {
-            TosaArithmeticRightShiftAttribute attribute = op->GetAttribute();
+            TosaArithmeticRightShiftAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.round());
             break;
         }
         case Attribute_RescaleAttribute:
         {
-            TosaRescaleAttribute attribute = op->GetAttribute();
+            TosaRescaleAttribute attribute(op->GetAttribute());
 
             attributes.emplace_back(attribute.scale32());
             attributes.emplace_back(static_cast<int32_t>(attribute.rounding_mode()));
@@ -672,13 +672,13 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_ResizeAttribute:
         {
-            TosaResizeAttribute attribute = op->GetAttribute();
+            TosaResizeAttribute attribute(op->GetAttribute());
             attributes.emplace_back(static_cast<int32_t>(attribute.mode()));
             break;
         }
         case Attribute_TransposeAttribute:
         {
-            TosaTransposeAttribute attribute = op->GetAttribute();
+            TosaTransposeAttribute attribute(op->GetAttribute());
             attributes.emplace_back(attribute.perms());
             break;
         }

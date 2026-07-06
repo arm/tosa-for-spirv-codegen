@@ -292,10 +292,10 @@ External dependencies used by tosa-for-spirv-codegen:
 | [GoogleTest](https://github.com/google/googletest)                       | BSD 3-Clause      | C++ testing framework                                        | v1.13.0                                               |
 | [SPIRV-Headers](https://github.com/KhronosGroup/SPIRV-Headers)           | Khronos Group Inc | Machine-readable files for the SPIR-V Registry               | 01e0577914a75a2569c846778c2f93aa8e6feddd              |
 | [SPIRV-Tools](https://github.com/KhronosGroup/SPIRV-Tools)               | Khronos Group Inc | API and commands for processing SPIR-V modules               | 7f2d9ee926f98fc77a3ed1e1e0f113b8c9c49458              |
-| [TOSA Serialization Library]((https://gitlab.arm.com/tosa/tosa-tools))   | Apache-2.0        | Provides methods to read and write serialized TOSA graphs    | 988e56145ab66d802ce4a32fa31c0c76e5c801f9 (v2025.11.0) |
+| [TOSA Serialization Library]((https://gitlab.arm.com/tosa/tosa-tools))   | Apache-2.0        | Provides methods to read and write serialized TOSA graphs    | 5cb61332666c6d1ee56ef4c227b20e91a9c3cc0c (v2026.05.0) |
 | [JSON for Modern C++]((https://github.com/nlohmann/json/))               | MIT               | Provides methods to read and write JSON                      | 3.11.2                                                |
 | [argparse](https://github.com/p-ranav/argparse)                          | MIT               | Provides methods to parse command-line arguments             | v3.0                                                  |
-| [ai-ml-sdk-vgf-lib](https://github.com/arm/ai-ml-sdk-vgf-library)        | Apache-2.0        | Provides methods to encode SPIR-V TOSA graph into vgf format | 55d73eaa8c88f74cf5732a3a8902450f208006af              |
+| [ai-ml-sdk-vgf-lib](https://github.com/arm/ai-ml-sdk-vgf-library)        | Apache-2.0        | Provides methods to encode SPIR-V TOSA graph into vgf format | f5814b5977aa7b708a956cf02bfca28969defe16              |
 | [CMake](https://github.com/Kitware/CMake)                                | BSD 3-Clause      | C++ build tool                                               | v3.25.0                                               |
 
 ## Build Flags

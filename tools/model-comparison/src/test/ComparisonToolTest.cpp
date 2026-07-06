@@ -58,6 +58,24 @@ TEST(ComparisonToolTest, RejectsMissingInputFile)
     EXPECT_NE(stderrOutput.find("failed to parse file"), std::string::npos);
 }
 
+TEST(ComparisonToolTest, RejectsMalformedVgfInputFile)
+{
+    const ScopedPath vgfPath{fs::temp_directory_path() / "tfsc_model_comparison_cli_malformed.vgf"};
+    std::ofstream file(vgfPath.path, std::ios::binary | std::ios::trunc);
+    ASSERT_TRUE(file.is_open());
+    file << std::string(128, '\0');
+    file.close();
+
+    std::vector<std::string> args{"model-comparison", vgfPath.path.string()};
+
+    testing::internal::CaptureStderr();
+    const int result = tfsc::SPIRVComparison::RunComparisonTool(static_cast<int>(args.size()), ToArgv(args));
+    const std::string stderrOutput = testing::internal::GetCapturedStderr();
+
+    EXPECT_EQ(result, EXIT_FAILURE);
+    EXPECT_NE(stderrOutput.find("failed to parse file"), std::string::npos);
+}
+
 TEST(ComparisonToolTest, DisassemblesSingleInputFile)
 {
     const ScopedPath spvasmPath{fs::temp_directory_path() / "tfsc_model_comparison_cli.spvasm"};

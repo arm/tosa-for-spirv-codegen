@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -41,8 +41,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Equal)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_EQUAL,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -96,8 +95,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Greater)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_GREATER,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -151,8 +149,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, GreaterEqual)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_GREATER_EQUAL,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});

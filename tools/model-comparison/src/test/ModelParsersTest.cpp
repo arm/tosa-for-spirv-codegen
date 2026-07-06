@@ -182,6 +182,14 @@ TEST(TESTUTILS, LoadVgfFileRejectsMissingAndTinyFiles)
     tinyFile.close();
 
     EXPECT_THROW(::LoadVGFFile(tinyPath.path.string()), std::runtime_error);
+
+    const ScopedPath malformedPath{MakeTempPath("tfsc_model_parsers_malformed", ".vgf")};
+    std::ofstream malformedFile(malformedPath.path, std::ios::binary | std::ios::trunc);
+    ASSERT_TRUE(malformedFile.is_open());
+    malformedFile << std::string(128, '\0');
+    malformedFile.close();
+
+    EXPECT_THROW(::LoadVGFFile(malformedPath.path.string()), std::runtime_error);
 }
 
 } // namespace testutils

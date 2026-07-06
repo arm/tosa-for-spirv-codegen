@@ -648,8 +648,7 @@ TEST(Spirv2TosaTest, TensorNamingAndSerializationOperatorSorting)
                                                                             std::vector<std::string>{"out"},
                                                                             ::tosa::TosaOpLocation{}));
     operators.push_back(std::make_unique<::tosa::TosaSerializationOperator>(::tosa::Op_CONST,
-                                                                            ::tosa::Attribute_NONE,
-                                                                            nullptr,
+                                                                            ::tosa::TosaNoneAttribute{},
                                                                             std::vector<std::string>{},
                                                                             std::vector<std::string>{"const0"},
                                                                             ::tosa::TosaOpLocation{}));
@@ -692,10 +691,8 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorBasicTest)
     EXPECT_EQ(operators[0]->GetOp(), ::tosa::Op_ADD);
     EXPECT_EQ(operators[0]->GetAttributeType(), ::tosa::Attribute_AddAttribute);
     EXPECT_NE(dynamic_cast<tosa::TosaAddAttribute*>(operators[0]->GetAttribute()), nullptr);
-    EXPECT_TRUE(
-        CompareVectors(operators[0]->GetInputTensorNames(), {dynamicInputNames.begin(), dynamicInputNames.end()}));
-    EXPECT_TRUE(
-        CompareVectors(operators[0]->GetOutputTensorNames(), {dynamicOutputNames.begin(), dynamicOutputNames.end()}));
+    EXPECT_TRUE(CompareVectors(operators[0]->GetInputNames(), {dynamicInputNames.begin(), dynamicInputNames.end()}));
+    EXPECT_TRUE(CompareVectors(operators[0]->GetOutputNames(), {dynamicOutputNames.begin(), dynamicOutputNames.end()}));
 
     // Checking generated tensors
     for (const auto& tensor : tensors)
@@ -767,14 +764,14 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorMultipleTest)
 
     EXPECT_EQ(dynamic_cast<tosa::TosaConcatAttribute*>(operators[2]->GetAttribute())->axis(), 0);
 
-    EXPECT_TRUE(CompareVectors(operators[0]->GetInputTensorNames(), {"tensor_1_0", "tensor_2_0"}));
-    EXPECT_TRUE(CompareVectors(operators[0]->GetOutputTensorNames(), {"tensor_4_0"}));
-    EXPECT_TRUE(CompareVectors(operators[1]->GetInputTensorNames(), {"tensor_2_0", "tensor_3_0"}));
-    EXPECT_TRUE(CompareVectors(operators[1]->GetOutputTensorNames(), {"tensor_5_0"}));
-    EXPECT_TRUE(CompareVectors(operators[2]->GetInputTensorNames(), {"tensor_4_0", "tensor_5_0"}));
-    EXPECT_TRUE(CompareVectors(operators[2]->GetOutputTensorNames(), {"tensor_6_0"}));
-    EXPECT_TRUE(CompareVectors(operators[3]->GetInputTensorNames(), {"tensor_5_0"}));
-    EXPECT_TRUE(CompareVectors(operators[3]->GetOutputTensorNames(), {"tensor_7_0"}));
+    EXPECT_TRUE(CompareVectors(operators[0]->GetInputNames(), {"tensor_1_0", "tensor_2_0"}));
+    EXPECT_TRUE(CompareVectors(operators[0]->GetOutputNames(), {"tensor_4_0"}));
+    EXPECT_TRUE(CompareVectors(operators[1]->GetInputNames(), {"tensor_2_0", "tensor_3_0"}));
+    EXPECT_TRUE(CompareVectors(operators[1]->GetOutputNames(), {"tensor_5_0"}));
+    EXPECT_TRUE(CompareVectors(operators[2]->GetInputNames(), {"tensor_4_0", "tensor_5_0"}));
+    EXPECT_TRUE(CompareVectors(operators[2]->GetOutputNames(), {"tensor_6_0"}));
+    EXPECT_TRUE(CompareVectors(operators[3]->GetInputNames(), {"tensor_5_0"}));
+    EXPECT_TRUE(CompareVectors(operators[3]->GetOutputNames(), {"tensor_7_0"}));
 
     std::vector<std::vector<int32_t>> expectedShapes{{1, 2, 3, 4},
                                                      {1, 2, 3, 4},
@@ -857,10 +854,10 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorTensorNameTest)
     EXPECT_NE(dynamic_cast<tosa::TosaSubAttribute*>(operators[1]->GetAttribute()), nullptr);
 
     // Checking tensor names
-    EXPECT_TRUE(CompareVectors(operators[0]->GetInputTensorNames(), {"input0", "input1"}));
-    EXPECT_TRUE(CompareVectors(operators[0]->GetOutputTensorNames(), {"TENSOR:3_0"}));
-    EXPECT_TRUE(CompareVectors(operators[1]->GetInputTensorNames(), {"input2", "TENSOR:3_0"}));
-    EXPECT_TRUE(CompareVectors(operators[1]->GetOutputTensorNames(), {"output0"}));
+    EXPECT_TRUE(CompareVectors(operators[0]->GetInputNames(), {"input0", "input1"}));
+    EXPECT_TRUE(CompareVectors(operators[0]->GetOutputNames(), {"TENSOR:3_0"}));
+    EXPECT_TRUE(CompareVectors(operators[1]->GetInputNames(), {"input2", "TENSOR:3_0"}));
+    EXPECT_TRUE(CompareVectors(operators[1]->GetOutputNames(), {"output0"}));
 }
 
 TEST(Spirv2TosaTest, GetTosaSerializationOperatorConstantTest)
@@ -947,11 +944,11 @@ TEST(Spirv2TosaTest, GetTosaSerializationOperatorReshapeUsesConstShape)
     ASSERT_EQ(operators.size(), 2);
     EXPECT_EQ(operators[0]->GetOp(), ::tosa::Op_CONST_SHAPE);
     EXPECT_EQ(operators[0]->GetAttributeType(), ::tosa::Attribute_ConstShapeAttribute);
-    EXPECT_TRUE(operators[0]->GetInputTensorNames().empty());
-    EXPECT_TRUE(CompareVectors(operators[0]->GetOutputTensorNames(), {"tensor_2_0"}));
+    EXPECT_TRUE(operators[0]->GetInputNames().empty());
+    EXPECT_TRUE(CompareVectors(operators[0]->GetOutputNames(), {"tensor_2_0"}));
     EXPECT_EQ(operators[1]->GetOp(), ::tosa::Op_RESHAPE);
-    EXPECT_TRUE(CompareVectors(operators[1]->GetInputTensorNames(), {"tensor_1_0", "tensor_2_0"}));
-    EXPECT_TRUE(CompareVectors(operators[1]->GetOutputTensorNames(), {"tensor_3_0"}));
+    EXPECT_TRUE(CompareVectors(operators[1]->GetInputNames(), {"tensor_1_0", "tensor_2_0"}));
+    EXPECT_TRUE(CompareVectors(operators[1]->GetOutputNames(), {"tensor_3_0"}));
 
     EXPECT_EQ(tensors.size(), 2);
     EXPECT_TRUE(tensors.find("tensor_1_0") != tensors.end());

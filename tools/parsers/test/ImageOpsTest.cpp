@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -31,8 +31,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Resize)
     auto scaleShape = std::make_unique<TosaSerializationShape>(scaleName, static_cast<uint32_t>(4), scaleBytes);
     shapes.push_back(std::move(scaleShape));
     auto scaleOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST_SHAPE,
-                                                                     Attribute::Attribute_ConstShapeAttribute,
-                                                                     nullptr,
+                                                                     TosaConstShapeAttribute{},
                                                                      std::vector<std::string>{},
                                                                      std::vector<std::string>{scaleName},
                                                                      TosaOpLocation{});
@@ -44,8 +43,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Resize)
     auto offsetShape = std::make_unique<TosaSerializationShape>(offsetName, static_cast<uint32_t>(2), offsetBytes);
     shapes.push_back(std::move(offsetShape));
     auto offsetOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST_SHAPE,
-                                                                      Attribute::Attribute_ConstShapeAttribute,
-                                                                      nullptr,
+                                                                      TosaConstShapeAttribute{},
                                                                       std::vector<std::string>{},
                                                                       std::vector<std::string>{offsetName},
                                                                       TosaOpLocation{});
@@ -57,8 +55,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Resize)
     auto borderShape = std::make_unique<TosaSerializationShape>(borderName, static_cast<uint32_t>(2), borderBytes);
     shapes.push_back(std::move(borderShape));
     auto borderOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST_SHAPE,
-                                                                      Attribute::Attribute_ConstShapeAttribute,
-                                                                      nullptr,
+                                                                      TosaConstShapeAttribute{},
                                                                       std::vector<std::string>{},
                                                                       std::vector<std::string>{borderName},
                                                                       TosaOpLocation{});

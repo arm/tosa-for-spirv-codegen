@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -41,8 +41,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Add)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_ADD,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -155,8 +154,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, BitwiseAnd)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_BITWISE_AND,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -210,8 +208,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, BitwiseOr)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_BITWISE_OR,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -265,8 +262,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, BitwiseXor)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_BITWISE_XOR,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -320,8 +316,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, IntDiv)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_INTDIV,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -375,8 +370,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, LogicalAnd)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_LOGICAL_AND,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -430,8 +424,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, LogicalLeftShift)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_LOGICAL_LEFT_SHIFT,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -485,8 +478,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, LogicalRightShift)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_LOGICAL_RIGHT_SHIFT,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -540,8 +532,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, LogicalOr)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_LOGICAL_OR,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -595,8 +586,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, LogicalXor)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_LOGICAL_XOR,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -768,8 +758,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Mul)
         std::make_unique<TosaSerializationTensor>(shiftName, shiftShape, DType::DType_INT8, std::vector<uint8_t>{1});
     tensors.push_back(std::move(shiftTensor));
     auto shiftOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                     Attribute::Attribute_NONE,
-                                                                     nullptr,
+                                                                     TosaNoneAttribute{},
                                                                      std::vector<std::string>{},
                                                                      std::vector<std::string>{shiftName},
                                                                      TosaOpLocation{});
@@ -781,8 +770,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Mul)
     // Create Operator
     auto op =
         std::make_unique<tosa::TosaSerializationOperator>(Op::Op_MUL,
-                                                          Attribute::Attribute_NONE,
-                                                          nullptr,
+                                                          TosaNoneAttribute{},
                                                           std::vector<std::string>{input1Name, input2Name, shiftName},
                                                           std::vector<std::string>{outputName},
                                                           TosaOpLocation{});
@@ -837,8 +825,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Pow)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_POW,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -892,8 +879,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Sub)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_SUB,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, input2Name},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});
@@ -942,8 +928,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Table)
         std::make_unique<TosaSerializationTensor>(tableName, tableShape, DType::DType_INT8, std::vector<uint8_t>{1});
     tensors.push_back(std::move(tableTensor));
     auto tableOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                     Attribute::Attribute_NONE,
-                                                                     nullptr,
+                                                                     TosaNoneAttribute{},
                                                                      std::vector<std::string>{},
                                                                      std::vector<std::string>{tableName},
                                                                      TosaOpLocation{});
@@ -954,8 +939,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_PARSER, Table)
 
     // Create Operator
     auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_TABLE,
-                                                                Attribute::Attribute_NONE,
-                                                                nullptr,
+                                                                TosaNoneAttribute{},
                                                                 std::vector<std::string>{input1Name, tableName},
                                                                 std::vector<std::string>{outputName},
                                                                 TosaOpLocation{});

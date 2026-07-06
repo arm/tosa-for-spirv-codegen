@@ -113,16 +113,14 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleConv2dModel()
 
     // Create Operator
     auto weightOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                      Attribute::Attribute_NONE,
-                                                                      nullptr,
+                                                                      TosaNoneAttribute{},
                                                                       std::vector<std::string>{},
                                                                       std::vector<std::string>{weightName},
                                                                       TosaOpLocation{});
     ops.push_back(std::move(weightOp));
 
     auto biasOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                    Attribute::Attribute_NONE,
-                                                                    nullptr,
+                                                                    TosaNoneAttribute{},
                                                                     std::vector<std::string>{},
                                                                     std::vector<std::string>{biasName},
                                                                     TosaOpLocation{});
@@ -135,8 +133,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleConv2dModel()
     tensors.push_back(std::move(input_zpTensor));
 
     auto input_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                        Attribute::Attribute_NONE,
-                                                                        nullptr,
+                                                                        TosaNoneAttribute{},
                                                                         std::vector<std::string>{},
                                                                         std::vector<std::string>{input_zpName},
                                                                         TosaOpLocation{});
@@ -149,8 +146,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleConv2dModel()
     tensors.push_back(std::move(weight_zpTensor));
 
     auto weight_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                         Attribute::Attribute_NONE,
-                                                                         nullptr,
+                                                                         TosaNoneAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{weight_zpName},
                                                                          TosaOpLocation{});
@@ -230,8 +226,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleRescaleModel()
                               0, 0, 0, 13, 0, 0, 0, 14, 0, 0, 0, 15, 0, 0, 0, 16, 0, 0, 0, 17, 0, 0, 0, 18}});
     tensors.push_back(std::move(multiplierTensor));
     auto multiplierOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                          Attribute::Attribute_NONE,
-                                                                          nullptr,
+                                                                          TosaNoneAttribute{},
                                                                           std::vector<std::string>{},
                                                                           std::vector<std::string>{multiplierName},
                                                                           TosaOpLocation{});
@@ -243,8 +238,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleRescaleModel()
         std::vector<uint8_t>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18});
     tensors.push_back(std::move(shiftTensor));
     auto shiftOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                     Attribute::Attribute_NONE,
-                                                                     nullptr,
+                                                                     TosaNoneAttribute{},
                                                                      std::vector<std::string>{},
                                                                      std::vector<std::string>{shiftName},
                                                                      TosaOpLocation{});
@@ -255,8 +249,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleRescaleModel()
                                                                     std::vector<uint8_t>{1});
     tensors.push_back(std::move(input_zpTensor));
     auto input_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                        Attribute::Attribute_NONE,
-                                                                        nullptr,
+                                                                        TosaNoneAttribute{},
                                                                         std::vector<std::string>{},
                                                                         std::vector<std::string>{input_zpName},
                                                                         TosaOpLocation{});
@@ -267,8 +260,7 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleRescaleModel()
                                                                      std::vector<uint8_t>{1});
     tensors.push_back(std::move(output_zpTensor));
     auto output_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
-                                                                         Attribute::Attribute_NONE,
-                                                                         nullptr,
+                                                                         TosaNoneAttribute{},
                                                                          std::vector<std::string>{},
                                                                          std::vector<std::string>{output_zpName},
                                                                          TosaOpLocation{});
@@ -430,7 +422,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteVgfFile)
             "header": {
                 "major": 0,
                         "minor": 4,
-                        "patch": 0
+                        "patch": 3
             },
             "model_sequence": {
                 "inputs": [
@@ -453,18 +445,21 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteVgfFile)
                 {
                     "constants": [],
                             "descriptor_set_infos": [
-                    [
                     {
-                    "binding": 0,
-                    "index": 0,
-                    "mrt_index": 0
-                    },
-                    {
-                    "binding": 1,
-                    "index": 1,
-                    "mrt_index": 1
+                        "bindings": [
+                        {
+                        "binding": 0,
+                        "index": 0,
+                        "mrt_index": 0
+                        },
+                        {
+                        "binding": 1,
+                        "index": 1,
+                        "mrt_index": 1
+                        }
+                        ],
+                        "set_index": 0
                     }
-                    ]
                     ],
                     "dispatch_shape": [0, 0, 0],
                     "index": 0,
@@ -491,11 +486,11 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteVgfFile)
             },
             "modules": [
             {
-                "code_size": 209,
-                        "entry_point": "main",
-                        "has_spirv": true,
+                "entry_point": "main",
                         "index": 0,
                         "name": "quantized_max_pool_single_layer",
+                        "shader_code_available": true,
+                        "shader_type": "SPIR-V",
                         "type": "GRAPH"
             }
             ],
@@ -592,7 +587,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFiles)
         "header": {
             "major": 0,
                     "minor": 4,
-                    "patch": 0
+                    "patch": 3
         },
         "model_sequence": {
             "inputs": [
@@ -615,18 +610,21 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFiles)
             {
                 "constants": [0, 1],
                 "descriptor_set_infos": [
-                [
                 {
-                "binding": 0,
-                "index": 0,
-                "mrt_index": 2
-                },
-                {
-                "binding": 1,
-                "index": 1,
-                "mrt_index": 3
+                    "bindings": [
+                    {
+                    "binding": 0,
+                    "index": 0,
+                    "mrt_index": 2
+                    },
+                    {
+                    "binding": 1,
+                    "index": 1,
+                    "mrt_index": 3
+                    }
+                    ],
+                    "set_index": 0
                 }
-                ]
                 ],
                 "dispatch_shape": [0, 0, 0],
                 "index": 0,
@@ -653,11 +651,11 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFiles)
         },
         "modules": [
         {
-            "code_size": 273,
-                    "entry_point": "main",
-                    "has_spirv": true,
+            "entry_point": "main",
                     "index": 0,
                     "name": "quantized_conv2d_single_layer",
+                    "shader_code_available": true,
+                    "shader_type": "SPIR-V",
                     "type": "GRAPH"
         }
         ],
@@ -790,7 +788,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFilesRescale)
     "header": {
         "major": 0,
         "minor": 4,
-        "patch": 0
+        "patch": 3
     },
     "model_sequence": {
         "inputs": [
@@ -813,7 +811,8 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFilesRescale)
             {
                 "constants": [0, 1],
                 "descriptor_set_infos": [
-                    [
+                    {
+                        "bindings": [
                         {
                             "binding": 0,
                             "index": 0,
@@ -824,7 +823,9 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFilesRescale)
                             "index": 1,
                             "mrt_index": 3
                         }
-                    ]
+                        ],
+                        "set_index": 0
+                    }
                 ],
                 "dispatch_shape": [0, 0, 0],
                 "index": 0,
@@ -851,11 +852,11 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFilesRescale)
     },
     "modules": [
         {
-            "code_size": 212,
             "entry_point": "main",
-            "has_spirv": true,
             "index": 0,
             "name": "quantized_rescale_single_layer",
+            "shader_code_available": true,
+            "shader_type": "SPIR-V",
             "type": "GRAPH"
         }
     ],

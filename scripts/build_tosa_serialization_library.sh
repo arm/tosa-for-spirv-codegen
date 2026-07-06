@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Copyright © 2023, 2025 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2023, 2025-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
@@ -17,7 +17,7 @@ rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR"
 pushd "$BUILD_DIR" > /dev/null
 
-CMARGS="-DBUILD_TESTS=NO"
+CMARGS="-DBUILD_TESTS=OFF -DTOSA_BUILD_GRAPH_TOOLS=OFF"
 
 if [ "$TARGET" = "ANDROID" ]; then
   CMARGS="$CMARGS \

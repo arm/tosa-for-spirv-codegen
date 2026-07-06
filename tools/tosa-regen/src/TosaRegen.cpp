@@ -377,7 +377,7 @@ void SortTosaSerializationOperators(std::vector<std::unique_ptr<TosaSerializatio
     for (size_t idx = 0; idx < operators.size(); ++idx)
     {
         std::set<std::string> inputs;
-        for (const auto& name : operators[idx]->GetInputTensorNames())
+        for (const auto& name : operators[idx]->GetInputNames())
         {
             if (std::find(graphInputNames.begin(), graphInputNames.end(), name) == graphInputNames.end())
             {
@@ -406,7 +406,7 @@ void SortTosaSerializationOperators(std::vector<std::unique_ptr<TosaSerializatio
         std::vector<size_t> clearedIndices;
         for (auto& element : inDegrees)
         {
-            for (const auto& name : operators[idx]->GetOutputTensorNames())
+            for (const auto& name : operators[idx]->GetOutputNames())
             {
                 if (const auto nameIndex = std::find(element.second.begin(), element.second.end(), name);
                     nameIndex != element.second.end())
@@ -558,8 +558,7 @@ void GetTosaSerializationOperator(const TosaOperator& op,
                                                                           shapeBytes));
                 auto constShapeOp =
                     std::make_unique<TosaSerializationOperator>(Op::Op_CONST_SHAPE,
-                                                                Attribute::Attribute_ConstShapeAttribute,
-                                                                nullptr,
+                                                                TosaConstShapeAttribute{},
                                                                 std::vector<std::string>{},
                                                                 std::vector<std::string>{tensorName},
                                                                 TosaOpLocation{});
@@ -586,8 +585,7 @@ void GetTosaSerializationOperator(const TosaOperator& op,
                 input.type == tosaregen::TosaInputType::GraphConstant)
             {
                 auto constOp = std::make_unique<TosaSerializationOperator>(Op::Op_CONST,
-                                                                           Attribute::Attribute_NONE,
-                                                                           nullptr,
+                                                                           TosaNoneAttribute{},
                                                                            std::vector<std::string>{},
                                                                            std::vector<std::string>{tensorName},
                                                                            TosaOpLocation{});
