@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -71,7 +71,7 @@ class Operand
     // Special member functions for typed enums have to be handwritten
     Operand& operator=(const Operand& other);
     /// Copy Constructor
-    Operand(const Operand& rhs) noexcept;
+    Operand(const Operand& rhs);
     /// Move Constructor
     Operand(Operand&& rhs) noexcept;
     /// Move Assignment Operator

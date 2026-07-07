@@ -104,6 +104,18 @@ TEST(OperandTests, CopyBehavior)
     EXPECT_EQ(*strA.m_LiteralStr, *strB.m_LiteralStr);
     EXPECT_NE(strA.m_LiteralStr, strB.m_LiteralStr);
 
+    Operand nullStrOriginal("NullCopy");
+    delete nullStrOriginal.m_LiteralStr;
+    nullStrOriginal.m_LiteralStr = nullptr;
+    Operand nullStrCopy(nullStrOriginal);
+    EXPECT_EQ(nullStrCopy.m_Type, LITERAL_STRING);
+    EXPECT_EQ(nullStrCopy.m_LiteralStr, nullptr);
+
+    Operand nullStrAssigned("Assigned");
+    nullStrAssigned = nullStrOriginal;
+    EXPECT_EQ(nullStrAssigned.m_Type, LITERAL_STRING);
+    EXPECT_EQ(nullStrAssigned.m_LiteralStr, nullptr);
+
     // Test Self Assignment
     Operand selfAssign("SelfTest");
     selfAssign = selfAssign;
@@ -127,19 +139,22 @@ TEST(OperandTests, MoveBehavior)
     Operand strOriginal("MoveTest");
     Operand movedStr(std::move(strOriginal));
     EXPECT_EQ(*movedStr.m_LiteralStr, "MoveTest");
-    EXPECT_EQ(strOriginal.m_LiteralStr, nullptr);
+    EXPECT_EQ(strOriginal.m_Type, UNINITIALIZED);
+    EXPECT_EQ(strOriginal.m_LiteralWord, 0);
 
     Instruction instruction{spv::Op::OpTypeGraphARM, {Operand{0u}, Operand{0u}}};
     Operand insOriginal(&instruction);
     Operand movedIns(std::move(insOriginal));
     EXPECT_EQ(movedIns.m_InstructionPtr, &instruction);
-    EXPECT_EQ(insOriginal.m_InstructionPtr, nullptr);
+    EXPECT_EQ(insOriginal.m_Type, UNINITIALIZED);
+    EXPECT_EQ(insOriginal.m_LiteralWord, 0);
 
     // Move Assignment
     Operand strOperand1("Move1"), strOperand2("Move2");
     strOperand2 = std::move(strOperand1);
     EXPECT_EQ(*strOperand2.m_LiteralStr, "Move1");
-    EXPECT_EQ(strOperand1.m_LiteralStr, nullptr);
+    EXPECT_EQ(strOperand1.m_Type, UNINITIALIZED);
+    EXPECT_EQ(strOperand1.m_LiteralWord, 0);
 
     Operand intOperand1(100), intOperand2(200);
     intOperand2 = std::move(intOperand1);
@@ -149,7 +164,8 @@ TEST(OperandTests, MoveBehavior)
     Operand insOperand1(&instruction), insOperand2("Move2");
     insOperand2 = std::move(insOperand1);
     EXPECT_EQ(insOperand2.m_InstructionPtr, &instruction);
-    EXPECT_EQ(insOperand1.m_InstructionPtr, nullptr);
+    EXPECT_EQ(insOperand1.m_Type, UNINITIALIZED);
+    EXPECT_EQ(insOperand1.m_LiteralWord, 0);
 }
 
 TEST(OperandTests, Destructor)

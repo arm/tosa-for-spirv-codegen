@@ -14,6 +14,7 @@
 #include <string>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 // tosa-for-spirv-codegen's shorthand namespace
 namespace tfsc::spirv
@@ -100,6 +101,30 @@ class Module
     /// to a matching Instruction already existing in the Module
     Operand EmplaceInstruction(spv::Op opCode, std::vector<Operand> operands);
 
+    /// Conditionally emplace an Instruction into the SPIR-V module.
+    /// Accepts instruction operands as separate arguments.
+    /// @param[in] opCode opcode of the Instruction
+    /// @param[in] operandArgs operands of the Instruction
+    /// @return An operand pointing to either the newly created Instruction or
+    /// to a matching Instruction already existing in the Module
+    template <typename... OperandArgs,
+              std::enable_if_t<(sizeof...(OperandArgs) > 0 &&
+                                (... && std::is_constructible<Operand, OperandArgs&&>::value)),
+                               int> = 0>
+    Operand EmplaceInstruction(spv::Op opCode, OperandArgs&&... operandArgs)
+    {
+        std::vector<Operand> operands;
+        operands.reserve(sizeof...(OperandArgs));
+        (operands.emplace_back(std::forward<OperandArgs>(operandArgs)), ...);
+        return EmplaceInstruction(opCode, std::move(operands));
+    }
+
+    /// Conditionally emplace an Instruction with no operands into the SPIR-V module.
+    /// @param[in] opCode opcode of the Instruction
+    /// @return An operand pointing to either the newly created Instruction or
+    /// to a matching Instruction already existing in the Module
+    Operand EmplaceInstruction(spv::Op opCode) { return EmplaceInstruction(opCode, std::vector<Operand>{}); }
+
     /// Emplace an Instruction into the SPIR-V module.
     /// Function will always create a new Instruction in the Module, moving the provided operands into it.
     /// The operands vector is moved and must not be reused after this call.
@@ -107,6 +132,31 @@ class Module
     /// @param[in] operands operands of the instruction, ownership is moved.
     /// @return An operand pointing the newly created Instruction
     Operand EmplaceInstructionNonUnique(spv::Op opCode, std::vector<Operand> operands);
+
+    /// Emplace an Instruction into the SPIR-V module.
+    /// Accepts instruction operands as separate arguments.
+    /// @param[in] opCode opcode of the Instruction
+    /// @param[in] operandArgs operands of the Instruction
+    /// @return An operand pointing the newly created Instruction
+    template <typename... OperandArgs,
+              std::enable_if_t<(sizeof...(OperandArgs) > 0 &&
+                                (... && std::is_constructible<Operand, OperandArgs&&>::value)),
+                               int> = 0>
+    Operand EmplaceInstructionNonUnique(spv::Op opCode, OperandArgs&&... operandArgs)
+    {
+        std::vector<Operand> operands;
+        operands.reserve(sizeof...(OperandArgs));
+        (operands.emplace_back(std::forward<OperandArgs>(operandArgs)), ...);
+        return EmplaceInstructionNonUnique(opCode, std::move(operands));
+    }
+
+    /// Emplace an Instruction with no operands into the SPIR-V module.
+    /// @param[in] opCode opcode of the Instruction
+    /// @return An operand pointing the newly created Instruction
+    Operand EmplaceInstructionNonUnique(spv::Op opCode)
+    {
+        return EmplaceInstructionNonUnique(opCode, std::vector<Operand>{});
+    }
 
     /// Emplace an error instruction into the SPIR-V module.
     /// The error instruction carries an error code and message, and causes

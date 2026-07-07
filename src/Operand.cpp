@@ -1,6 +1,6 @@
 //
 // Copyright 2017 The Clspv Authors. All rights reserved.
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -59,15 +59,25 @@ bool Operand::operator==(const Operand& rhs) const
 }
 
 // Copy Constructor
-Operand::Operand(const Operand& rhs) noexcept
+Operand::Operand(const Operand& rhs)
 {
     this->m_Type = rhs.m_Type;
     switch (m_Type)
     {
         case INSTRUCTION_POINTER: this->m_InstructionPtr = rhs.m_InstructionPtr; break;
+        case UNINITIALIZED:
         case RES_ID:
         case LITERAL_WORD: this->m_LiteralWord = rhs.m_LiteralWord; break;
-        case LITERAL_STRING: this->m_LiteralStr = new auto(*rhs.m_LiteralStr); break;
+        case LITERAL_STRING:
+            if (rhs.m_LiteralStr != nullptr)
+            {
+                this->m_LiteralStr = new std::string(*rhs.m_LiteralStr);
+            }
+            else
+            {
+                this->m_LiteralStr = nullptr;
+            }
+            break;
         default:;
     }
 }
@@ -93,7 +103,16 @@ Operand& Operand::operator=(const Operand& other)
         case UNINITIALIZED:
         case RES_ID:
         case LITERAL_WORD: m_LiteralWord = other.m_LiteralWord; break;
-        case LITERAL_STRING: m_LiteralStr = new auto(*other.m_LiteralStr); break;
+        case LITERAL_STRING:
+            if (other.m_LiteralStr != nullptr)
+            {
+                m_LiteralStr = new std::string(*other.m_LiteralStr);
+            }
+            else
+            {
+                m_LiteralStr = nullptr;
+            }
+            break;
         default:;
     }
     return *this;
@@ -118,20 +137,22 @@ Operand& Operand::operator=(Operand&& rhs) noexcept
     {
         case INSTRUCTION_POINTER:
             m_InstructionPtr = rhs.m_InstructionPtr;
-            rhs.m_InstructionPtr = nullptr;
             break;
         case UNINITIALIZED:
         case RES_ID:
         case LITERAL_WORD:
             m_LiteralWord = rhs.m_LiteralWord;
-            rhs.m_LiteralWord = 0;
             break;
         case LITERAL_STRING:
             m_LiteralStr = rhs.m_LiteralStr;
-            rhs.m_LiteralStr = nullptr;
             break;
-        default:;
+        default:
+            m_LiteralWord = 0;
+            break;
     }
+    rhs.m_Type = UNINITIALIZED;
+    rhs.m_LiteralWord = 0;
+
     return *this;
 }
 
@@ -143,19 +164,22 @@ Operand::Operand(Operand&& rhs) noexcept
     {
         case INSTRUCTION_POINTER:
             m_InstructionPtr = rhs.m_InstructionPtr;
-            rhs.m_InstructionPtr = nullptr;
             break;
         case RES_ID:
         case LITERAL_WORD:
             m_LiteralWord = rhs.m_LiteralWord;
-            rhs.m_LiteralWord = 0;
             break;
         case LITERAL_STRING:
             m_LiteralStr = rhs.m_LiteralStr;
-            rhs.m_LiteralStr = nullptr;
             break;
-        default:;
+        case UNINITIALIZED:
+        default:
+            m_LiteralWord = 0;
+            break;
     }
+    rhs.m_Type = UNINITIALIZED;
+    rhs.m_LiteralWord = 0;
+
 }
 
 Operand::~Operand()

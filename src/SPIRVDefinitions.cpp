@@ -16,7 +16,6 @@ using namespace tfsc::tosa;
 
 namespace
 {
-
 size_t GetWordWidth(const DataType dataType) { return dataType == DataType::int48_t ? 2u : 1u; }
 
 size_t GetWordCount(const Tensor& tensor)
@@ -61,8 +60,10 @@ Operand CreateTensorConstantComposite(const std::vector<uint32_t>& array,
                                            "CreateTensorConstantComposite: constant data does not match tensor shape")};
     }
 
-    std::vector<Operand> operands{resultType, RESID};
+    std::vector<Operand> operands;
     operands.reserve(outerDim + 2u);
+    operands.push_back(resultType);
+    operands.push_back(RESID);
     const auto childType = CreateTensor(childTensor, module);
     for (size_t idx = 0; idx < outerDim; ++idx)
     {
@@ -71,9 +72,8 @@ Operand CreateTensorConstantComposite(const std::vector<uint32_t>& array,
         operands.push_back(
             CreateTensorConstantComposite(std::vector<uint32_t>(begin, end), childTensor, childType, module, true));
     }
-    return module.EmplaceInstruction(Op::OpConstantComposite, operands);
+    return module.EmplaceInstruction(Op::OpConstantComposite, std::move(operands));
 }
-
 } // namespace
 
 Operand CreateDataType(const DataType datatype, Module& module)
@@ -83,19 +83,19 @@ Operand CreateDataType(const DataType datatype, Module& module)
     {
         case DataType::int4_t:
         case DataType::int8_t:
-        case DataType::uint8_t: return module.EmplaceInstruction(Op::OpTypeInt, {RESID, Operand{8U}, Operand{0U}});
+        case DataType::uint8_t: return module.EmplaceInstruction(Op::OpTypeInt, RESID, Operand{8U}, Operand{0U});
         case DataType::int16_t:
-        case DataType::uint16_t: return module.EmplaceInstruction(Op::OpTypeInt, {RESID, Operand{16U}, Operand{0U}});
+        case DataType::uint16_t: return module.EmplaceInstruction(Op::OpTypeInt, RESID, Operand{16U}, Operand{0U});
         case DataType::int32_t:
-        case DataType::uint32_t: return module.EmplaceInstruction(Op::OpTypeInt, {RESID, Operand{32U}, Operand{0U}});
+        case DataType::uint32_t: return module.EmplaceInstruction(Op::OpTypeInt, RESID, Operand{32U}, Operand{0U});
         case DataType::int64_t:
-        case DataType::int48_t: return module.EmplaceInstruction(Op::OpTypeInt, {RESID, Operand{64U}, Operand{0U}});
-        case DataType::float16_t: return module.EmplaceInstruction(Op::OpTypeFloat, {RESID, Operand{16U}});
-        case DataType::float32_t: return module.EmplaceInstruction(Op::OpTypeFloat, {RESID, Operand{32U}});
+        case DataType::int48_t: return module.EmplaceInstruction(Op::OpTypeInt, RESID, Operand{64U}, Operand{0U});
+        case DataType::float16_t: return module.EmplaceInstruction(Op::OpTypeFloat, RESID, Operand{16U});
+        case DataType::float32_t: return module.EmplaceInstruction(Op::OpTypeFloat, RESID, Operand{32U});
         case DataType::bfloat16_t:
-            return module.EmplaceInstruction(Op::OpTypeFloat,
-                                             {RESID, Operand{16U}, Operand{FPEncoding::FPEncodingBFloat16KHR}});
-        case DataType::bool_t: return module.EmplaceInstruction(Op::OpTypeBool, {RESID});
+            return module.EmplaceInstruction(
+                Op::OpTypeFloat, RESID, Operand{16U}, Operand{FPEncoding::FPEncodingBFloat16KHR});
+        case DataType::bool_t: return module.EmplaceInstruction(Op::OpTypeBool, RESID);
         case DataType::null_t:
             return Operand{module.EmplaceError(static_cast<uint8_t>(tfsc::TFSCError::UnsupportedType),
                                                "CreateDataType: null_t is not a valid data type")};
@@ -111,15 +111,15 @@ Operand CreateConstant(const uint32_t value, const DataType dataType, Module& mo
     if (dataType == DataType::bool_t)
     {
         const auto opConstant = value != 0 ? Op::OpConstantTrue : Op::OpConstantFalse;
-        return module.EmplaceInstruction(opConstant, {constTypeId, RESID});
+        return module.EmplaceInstruction(opConstant, constTypeId, RESID);
     }
-    return module.EmplaceInstruction(Op::OpConstant, {constTypeId, RESID, Operand{value}});
+    return module.EmplaceInstruction(Op::OpConstant, constTypeId, RESID, Operand{value});
 }
 
 Operand CreateConstantDouble(const uint32_t valueLow, const uint32_t valueHigh, Module& module)
 {
     auto constTypeId = CreateDataType(DataType::int48_t, module);
-    return module.EmplaceInstruction(Op::OpConstant, {constTypeId, RESID, Operand{valueLow}, Operand{valueHigh}});
+    return module.EmplaceInstruction(Op::OpConstant, constTypeId, RESID, Operand{valueLow}, Operand{valueHigh});
 }
 
 Operand CreateConstantComposite(const std::vector<uint32_t>& array,
@@ -128,11 +128,14 @@ Operand CreateConstantComposite(const std::vector<uint32_t>& array,
                                 tosa::DataType constituentType,
                                 const bool tryReduce)
 {
-    std::vector operands{resultType, RESID};
+    std::vector<Operand> operands;
+    operands.reserve(array.size() + 2U);
+    operands.push_back(resultType);
+    operands.push_back(RESID);
 
     if (array.empty())
     {
-        return module.EmplaceInstruction(Op::OpConstantNull, operands);
+        return module.EmplaceInstruction(Op::OpConstantNull, resultType, RESID);
     }
 
     if (constituentType == DataType::int48_t)
@@ -142,10 +145,10 @@ Operand CreateConstantComposite(const std::vector<uint32_t>& array,
         {
             const auto low = *val++;
             const auto high = *val++;
-            operands.emplace_back(
-                module.EmplaceInstruction(Op::OpConstant, {constTypeId, RESID, Operand{low}, Operand{high}}));
+            operands.push_back(
+                module.EmplaceInstruction(Op::OpConstant, constTypeId, RESID, Operand{low}, Operand{high}));
         }
-        return module.EmplaceInstruction(Op::OpConstantComposite, operands);
+        return module.EmplaceInstruction(Op::OpConstantComposite, std::move(operands));
     }
 
     if (tryReduce)
@@ -156,13 +159,15 @@ Operand CreateConstantComposite(const std::vector<uint32_t>& array,
         {
             if (array[0] == 0u)
             {
-                return module.EmplaceInstruction(Op::OpConstantNull, operands);
+                return module.EmplaceInstruction(Op::OpConstantNull, resultType, RESID);
             }
 
             if (array.size() > 1)
             {
-                operands.push_back(CreateConstant(array[0], constituentType, module));
-                return module.EmplaceInstruction(Op::OpConstantCompositeReplicateEXT, operands);
+                return module.EmplaceInstruction(Op::OpConstantCompositeReplicateEXT,
+                                                 resultType,
+                                                 RESID,
+                                                 CreateConstant(array[0], constituentType, module));
             }
         }
     }
@@ -171,7 +176,7 @@ Operand CreateConstantComposite(const std::vector<uint32_t>& array,
     {
         operands.push_back(CreateConstant(val, constituentType, module));
     }
-    return module.EmplaceInstruction(Op::OpConstantComposite, operands);
+    return module.EmplaceInstruction(Op::OpConstantComposite, std::move(operands));
 }
 
 Operand CreateTensor(const Tensor& tensor, Module& module)
@@ -179,10 +184,10 @@ Operand CreateTensor(const Tensor& tensor, Module& module)
     const Operand rankValue(static_cast<unsigned int>(tensor.GetTensorShape().size()));
     const auto U32Type = CreateDataType(DataType::uint32_t, module);
     const auto dataType = CreateDataType(tensor.GetDataType(), module);
-    const auto tensorRank = module.EmplaceInstruction(Op::OpConstant, {U32Type, RESID, rankValue});
-    const auto arrayTypeId = module.EmplaceInstruction(Op::OpTypeArray, {RESID, U32Type, tensorRank});
+    const auto tensorRank = module.EmplaceInstruction(Op::OpConstant, U32Type, RESID, rankValue);
+    const auto arrayTypeId = module.EmplaceInstruction(Op::OpTypeArray, RESID, U32Type, tensorRank);
     const auto TensorShapeId = CreateConstantComposite(tensor.GetTensorShape(), arrayTypeId, module);
-    return module.EmplaceInstruction(Op::OpTypeTensorARM, {RESID, dataType, tensorRank, TensorShapeId});
+    return module.EmplaceInstruction(Op::OpTypeTensorARM, RESID, dataType, tensorRank, TensorShapeId);
 }
 
 Operand CreateAttribute(const Attribute& attribute, Module& module)

@@ -60,16 +60,15 @@ std::shared_ptr<Module> CreateModule()
     };
     for (const auto cap : capabilities)
     {
-        module->EmplaceInstruction(Op::OpCapability, {Operand{cap}});
+        module->EmplaceInstruction(Op::OpCapability, Operand{cap});
     }
 
     const std::string versionStr = "TOSA.001000.1";
-    module->EmplaceInstruction(Op::OpExtInstImport, {RESID, Operand{versionStr}});
+    module->EmplaceInstruction(Op::OpExtInstImport, RESID, Operand{versionStr});
 
     module->EmplaceInstruction(Op::OpMemoryModel,
-                               {Operand{static_cast<uint32_t>(AddressingModel::AddressingModelLogical)},
-                                Operand{static_cast<uint32_t>(MemoryModel::MemoryModelVulkan)}});
-
+                               Operand{static_cast<uint32_t>(AddressingModel::AddressingModelLogical)},
+                               Operand{static_cast<uint32_t>(MemoryModel::MemoryModelVulkan)});
     return module;
 }
 
