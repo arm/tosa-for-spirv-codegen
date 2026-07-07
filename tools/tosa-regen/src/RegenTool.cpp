@@ -231,19 +231,14 @@ int Tests(const int argc, char** argv, const std::ifstream& spirvFile, std::stri
         if (opFiles.count(op.op) == 0)
         {
             std::string testFileName = outputDir + "/" + tosa::GetOperatorName(op.op) + "OperatorTest.cpp";
-            auto& file = opFiles[op.op].first;
-            uint32_t& lastTestId = opFiles[op.op].second;
+            const auto openMode = overwrite ? (std::ios::in | std::ios::out | std::ios::trunc)
+                                            : (std::ios::in | std::ios::out | std::ios::app);
+            auto it = opFiles.emplace(op.op, std::make_pair(std::fstream(testFileName, openMode), 0u)).first;
+            auto& file = it->second.first;
+            uint32_t& lastTestId = it->second.second;
             lastTestId = 0;
-            // If test file for current operator not open yet, open it
-            if (overwrite)
-            {
-                file.open(testFileName, std::ios::in | std::ios::out | std::ios::trunc);
-            }
-            else
-            {
-                file.open(testFileName, std::ios::in | std::ios::out | std::ios::app);
+            if (!overwrite)
                 file.seekg(0, std::ios::end);
-            }
             // Check that file opened successfully
             if (!file.is_open())
             {
@@ -359,18 +354,14 @@ int DelegateTests(const int argc, char** argv, const std::ifstream& spirvFile, s
         if (opFiles.count(op.op) == 0)
         {
             std::string testFileName = outputDir + "/" + tosa::GetOperatorName(op.op) + "OperatorTest.cpp";
-            auto& file = opFiles[op.op].first;
-            uint32_t& lastTestId = opFiles[op.op].second;
+            const auto openMode = overwrite ? (std::ios::in | std::ios::out | std::ios::trunc)
+                                            : (std::ios::in | std::ios::out | std::ios::app);
+            auto it = opFiles.emplace(op.op, std::make_pair(std::fstream(testFileName, openMode), 0u)).first;
+            auto& file = it->second.first;
+            uint32_t& lastTestId = it->second.second;
             lastTestId = 0;
-            if (overwrite)
-            {
-                file.open(testFileName, std::ios::in | std::ios::out | std::ios::trunc);
-            }
-            else
-            {
-                file.open(testFileName, std::ios::in | std::ios::out | std::ios::app);
+            if (!overwrite)
                 file.seekg(0, std::ios::end);
-            }
             if (!file.is_open())
             {
                 std::string errText = "Error: Couldn't open file '" + testFileName + "' to generate test case";
@@ -548,15 +539,8 @@ int DelegateModuleTest(const int argc, char** argv, const std::ifstream& spirvFi
         }
     }
 
-    std::fstream file;
-    if (overwrite)
-    {
-        file.open(testFileName, std::ios::out | std::ios::trunc);
-    }
-    else
-    {
-        file.open(testFileName, std::ios::out | std::ios::app);
-    }
+    const auto openMode = overwrite ? (std::ios::out | std::ios::trunc) : (std::ios::out | std::ios::app);
+    std::ofstream file(testFileName, openMode);
 
     if (!file.is_open())
     {
@@ -674,11 +658,8 @@ int DelegateGraphTest(const int argc, char** argv, const std::ifstream& spirvFil
         }
     }
 
-    std::fstream file;
-    if (overwrite)
-        file.open(testFileName, std::ios::out | std::ios::trunc);
-    else
-        file.open(testFileName, std::ios::out | std::ios::app);
+    const auto openMode = overwrite ? (std::ios::out | std::ios::trunc) : (std::ios::out | std::ios::app);
+    std::ofstream file(testFileName, openMode);
 
     if (!file.is_open())
     {
