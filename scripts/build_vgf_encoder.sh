@@ -9,7 +9,10 @@ source "$(dirname "$0")/scripts_common.sh"
 BUILD_TYPE=$1
 CMAKE_PATH=$2
 TARGET=$3
+shift 3
 BUILD_JOBS="$(GetBuildJobs)"
+TARGET_CMAKE_ARGS=("$@")
+HOST_CMAKE_PATH=${TFSC_HOST_CMAKE_PATH:-$CMAKE_PATH}
 
 VGF_ENCODER_DIR=$EXTERNAL_DIR/vgf_encoder
 BUILD_DIR=$VGF_ENCODER_DIR/build
@@ -22,22 +25,33 @@ pushd "$BUILD_DIR" > /dev/null
 FLATC_PATH="$EXTERNAL_DIR/flatbuffers/build/flatc"
 FLATC_NATIVE_BUILD_DIR="$EXTERNAL_DIR/flatbuffers/build"
 
-# Build native flatbuffers
-if [ -n "$FLATC_PATH" ]; then
-  mkdir -p "$FLATC_NATIVE_BUILD_DIR"
-  pushd "$FLATC_NATIVE_BUILD_DIR" > /dev/null
+# Build host flatbuffers so VGF can run flatc while cross-compiling target libs.
+rm -rf "$FLATC_NATIVE_BUILD_DIR"
+mkdir -p "$FLATC_NATIVE_BUILD_DIR"
+pushd "$FLATC_NATIVE_BUILD_DIR" > /dev/null
 
-  $CMAKE_PATH -DBUILD_TESTS=OFF .. || {
-    echo "Failed to configure native flatbuffers build."
-    exit 1
-  }
-
-  $CMAKE_PATH --build . -j"$BUILD_JOBS" || {
-    echo "Failed to build native flatbuffers (flatc)."
-    exit 1
-  }
-  popd
+HOST_CMAKE_ENV=()
+if [ -n "${TFSC_HOST_C_COMPILER:-}" ]; then
+  HOST_CMAKE_ENV+=(CC="$TFSC_HOST_C_COMPILER")
 fi
+if [ -n "${TFSC_HOST_CXX_COMPILER:-}" ]; then
+  HOST_CMAKE_ENV+=(CXX="$TFSC_HOST_CXX_COMPILER")
+fi
+
+env "${HOST_CMAKE_ENV[@]}" "$HOST_CMAKE_PATH" \
+  -DFLATBUFFERS_BUILD_TESTS=OFF \
+  -DFLATBUFFERS_BUILD_FLATHASH=OFF \
+  -DFLATBUFFERS_BUILD_FLATC=ON \
+  -S .. -B . || {
+    echo "Failed to configure host flatbuffers build."
+    exit 1
+  }
+
+env "${HOST_CMAKE_ENV[@]}" "$HOST_CMAKE_PATH" --build . --target flatc -j"$BUILD_JOBS" || {
+  echo "Failed to build host flatbuffers (flatc)."
+  exit 1
+}
+popd > /dev/null
 
 CMARGS="-DCMAKE_BUILD_TYPE=$BUILD_TYPE \
         -DARGPARSE_PATH=$EXTERNAL_DIR/argparse \
@@ -57,8 +71,8 @@ if [ "$TARGET" = "ANDROID" ]; then
             -DFLATC_PATH=$FLATC_PATH"
 fi
 
-CXXFLAGS="-fPIC" $CMAKE_PATH $CMARGS -S .. -B .
+CXXFLAGS="-fPIC" "$CMAKE_PATH" $CMARGS "${TARGET_CMAKE_ARGS[@]}" -S .. -B .
 AssertZeroExitCode "CMake for VGF encoder failed"
 
-$CMAKE_PATH --build . -j"$BUILD_JOBS"
+"$CMAKE_PATH" --build . -j"$BUILD_JOBS"
 AssertZeroExitCode "Build of VGF encoder failed"

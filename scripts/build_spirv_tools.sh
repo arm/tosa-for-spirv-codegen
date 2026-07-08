@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 #
-# Copyright © 2023,2025-2026 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
@@ -10,7 +10,9 @@ source "$(dirname "$0")/scripts_common.sh"
 BUILD_TYPE=$1
 CMAKE_PATH=$2
 TARGET=$3
+shift 3
 BUILD_JOBS="$(GetBuildJobs)"
+TARGET_CMAKE_ARGS=("$@")
 
 SPIRV_TOOLS_DIR=$EXTERNAL_DIR/SPIRV-Tools
 
@@ -32,9 +34,9 @@ pushd $SPIRV_TOOLS_DIR > /dev/null
             -DANDROID_PLATFORM=android-$ANDROID_API"
     fi
 
-    $CMAKE_PATH $CMARGS ..
+    "$CMAKE_PATH" $CMARGS "${TARGET_CMAKE_ARGS[@]}" ..
     AssertZeroExitCode "Cmake for SPIRV-Tools failed"
-    $CMAKE_PATH --build . -j"$BUILD_JOBS"
+    "$CMAKE_PATH" --build . -j"$BUILD_JOBS"
     AssertZeroExitCode "Build of SPIRV-Tools failed"
   popd > /dev/null
 popd > /dev/null

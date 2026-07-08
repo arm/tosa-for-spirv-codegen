@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include <spirv-tools/libspirv.hpp>
+#include <spirv/unified1/ArmExperimentalMLOperations.h>
 
 #include <iostream>
 #include <list>
@@ -278,7 +279,15 @@ PendingInstruction ParseInstructionTokens(const std::vector<std::string>& tokens
             auto it = operandBegin;
             AppendOperandToken(*it++, operands, unresolvedOperands);
             AppendOperandToken(*it++, operands, unresolvedOperands);
-            operands.emplace_back(static_cast<unsigned int>(GetTosaOpEnum(*it++)));
+            if (*it == "CALL")
+            {
+                operands.emplace_back(static_cast<unsigned int>(ArmExperimentalMLOperationsCALL));
+                ++it;
+            }
+            else
+            {
+                operands.emplace_back(static_cast<unsigned int>(GetTosaOpEnum(*it++)));
+            }
             for (; it != operandEnd; ++it)
             {
                 AppendOperandToken(*it, operands, unresolvedOperands);

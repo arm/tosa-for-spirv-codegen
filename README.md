@@ -67,6 +67,20 @@ cmake -S .. -B ./android \
       -DANDROID_PLATFORM="android-${ANDROID_API}"
 ```
 
+#### Linux Cross Build
+
+For non-Android Linux cross builds, pass target CMake cache entries to the dependency bootstrap with
+repeated `-C` options. VGF still needs a host executable `flatc`, so the bootstrap builds FlatBuffers
+for the host before configuring the target VGF libraries. If `CC`/`CXX` are set to target compilers in
+your environment, provide host compilers for that FlatBuffers step:
+
+``` bash
+TFSC_HOST_C_COMPILER=/usr/bin/gcc \
+TFSC_HOST_CXX_COMPILER=/usr/bin/g++ \
+./build_dependencies.sh -t Release \
+  -C "-DCMAKE_TOOLCHAIN_FILE=/path/to/linux-aarch64-toolchain.cmake"
+```
+
 #### Build outputs
 
 The build process generates the following outputs:
@@ -297,8 +311,8 @@ External dependencies used by tosa-for-spirv-codegen:
 | Tool                                                                     | License           | Description                                                  | Version                                               |
 |--------------------------------------------------------------------------|-------------------|--------------------------------------------------------------|-------------------------------------------------------|
 | [GoogleTest](https://github.com/google/googletest)                       | BSD 3-Clause      | C++ testing framework                                        | v1.13.0                                               |
-| [SPIRV-Headers](https://github.com/KhronosGroup/SPIRV-Headers)           | Khronos Group Inc | Machine-readable files for the SPIR-V Registry               | 01e0577914a75a2569c846778c2f93aa8e6feddd              |
-| [SPIRV-Tools](https://github.com/KhronosGroup/SPIRV-Tools)               | Khronos Group Inc | API and commands for processing SPIR-V modules               | 7f2d9ee926f98fc77a3ed1e1e0f113b8c9c49458              |
+| [SPIRV-Headers](https://github.com/KhronosGroup/SPIRV-Headers)           | Khronos Group Inc | Machine-readable files for the SPIR-V Registry               | 575b6512579ebde466ed3dfc04e413439d14d95d              |
+| [SPIRV-Tools](https://github.com/KhronosGroup/SPIRV-Tools)               | Khronos Group Inc | API and commands for processing SPIR-V modules               | f80351511e9c4672e284842c7b124315c511078a              |
 | [TOSA Serialization Library]((https://gitlab.arm.com/tosa/tosa-tools))   | Apache-2.0        | Provides methods to read and write serialized TOSA graphs    | 5cb61332666c6d1ee56ef4c227b20e91a9c3cc0c (v2026.05.0) |
 | [JSON for Modern C++]((https://github.com/nlohmann/json/))               | MIT               | Provides methods to read and write JSON                      | 3.11.2                                                |
 | [argparse](https://github.com/p-ranav/argparse)                          | MIT               | Provides methods to parse command-line arguments             | v3.0                                                  |

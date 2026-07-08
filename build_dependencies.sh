@@ -7,6 +7,8 @@
 usage() {
   echo "Usage: $CMD [-t (type) <Debug or Release>
                      -c (cmake path) <Path to cmake executable>
+                     -H (host cmake path) <Path to host cmake executable>
+                     -C (cmake arg) <Additional CMake argument for target dependency builds>
                      -j (jobs) <Parallel build jobs>
                      -a (build for Android)"
   exit 1
@@ -16,12 +18,17 @@ usage() {
 BUILD_TYPE="Release"
 CMAKE_PATH="cmake" # use system cmake by default
 BUILD_JOBS="$(nproc)"
+HOST_CMAKE_PATH=""
+TARGET_CMAKE_ARGS=()
+IS_ANDROID=false
 
-while getopts "ht:c:j:a" opt; do
+while getopts "ht:c:H:C:j:a" opt; do
   case "$opt" in
     h|\?) usage;;
     t) BUILD_TYPE="$OPTARG";;
     c) CMAKE_PATH="$OPTARG";;
+    H) HOST_CMAKE_PATH="$OPTARG";;
+    C) TARGET_CMAKE_ARGS+=("$OPTARG");;
     j) BUILD_JOBS="$OPTARG";;
     a) IS_ANDROID=true ;;
   esac
@@ -34,6 +41,10 @@ if ! [[ "$BUILD_JOBS" =~ ^[1-9][0-9]*$ ]]; then
 fi
 
 export TFSC_BUILD_JOBS="$BUILD_JOBS"
+
+if [ -z "$HOST_CMAKE_PATH" ]; then
+  HOST_CMAKE_PATH="$CMAKE_PATH"
+fi
 
 # If building for android
 if [ "$IS_ANDROID" = true ]; then
@@ -63,15 +74,15 @@ fi
 
 
 function BuildSpirvTools {
-  scripts/build_spirv_tools.sh $BUILD_TYPE $CMAKE_PATH $TARGET || exit 1
+  scripts/build_spirv_tools.sh "$BUILD_TYPE" "$CMAKE_PATH" "$TARGET" "${TARGET_CMAKE_ARGS[@]}" || exit 1
 }
 
 function BuildTOSASerializationLibrary {
-  scripts/build_tosa_serialization_library.sh $CMAKE_PATH $TARGET || exit 1
+  scripts/build_tosa_serialization_library.sh "$CMAKE_PATH" "$TARGET" "${TARGET_CMAKE_ARGS[@]}" || exit 1
 }
 
 function BuildVgfEncoder {
-  scripts/build_vgf_encoder.sh $BUILD_TYPE $CMAKE_PATH $TARGET || exit 1
+  TFSC_HOST_CMAKE_PATH="$HOST_CMAKE_PATH" scripts/build_vgf_encoder.sh "$BUILD_TYPE" "$CMAKE_PATH" "$TARGET" "${TARGET_CMAKE_ARGS[@]}" || exit 1
 }
 
 # Function to clean previously built third party libraries to avoid cross compiling issues

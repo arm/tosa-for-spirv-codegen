@@ -13,10 +13,10 @@ SPIRV_HEADERS_DIR=$EXTERNAL_DIR/SPIRV-Headers
 
 rm -rf $SPIRV_HEADERS_DIR
 
-SPIRV_HEADERS_REVISION="01e0577914a75a2569c846778c2f93aa8e6feddd" # Pinned SHA of vulkan-sdk-1.4.328.0
+SPIRV_HEADERS_REVISION="575b6512579ebde466ed3dfc04e413439d14d95d"
 
 echo "+++ Cloning SPIRV-Headers"
-mkdir -p SPIRV_HEADERS_DIR
+mkdir -p $EXTERNAL_DIR
 git clone https://github.com/KhronosGroup/SPIRV-Headers.git $SPIRV_HEADERS_DIR
 AssertZeroExitCode "Cloning SPIRV-Headers repository failed"
 

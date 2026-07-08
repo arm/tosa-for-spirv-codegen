@@ -34,6 +34,7 @@ TEST(SpvUtilsTest, OpEnumAndStringRoundTrip)
         {"OpCompositeExtract", spv::Op::OpCompositeExtract},
         {"OpTypeGraphARM", spv::Op::OpTypeGraphARM},
         {"OpExtInstImport", spv::Op::OpExtInstImport},
+        {"OpString", spv::Op::OpString},
         {"OpGraphInputARM", spv::Op::OpGraphInputARM},
         {"OpGraphSetOutputARM", spv::Op::OpGraphSetOutputARM},
         {"OpGraphARM", spv::Op::OpGraphARM},
@@ -203,6 +204,7 @@ TEST(SpvUtilsTest, GetResIdReturnsZeroWhenInstructionHasNoResultId)
 TEST(SpvUtilsTest, GetResultIdPositionSupportsAdditionalOpcodes)
 {
     EXPECT_EQ(GetResultIdPosition(spv::Op::OpExtInstImport), 0U);
+    EXPECT_EQ(GetResultIdPosition(spv::Op::OpString), 0U);
     EXPECT_EQ(GetResultIdPosition(spv::Op::OpGraphConstantARM), 1U);
     EXPECT_THROW(GetResultIdPosition(spv::Op::OpGraphSetOutputARM), std::runtime_error);
 }

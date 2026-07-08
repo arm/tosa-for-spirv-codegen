@@ -39,6 +39,7 @@ const std::unordered_map<std::string, spv::Op>& GetInstructionMap()
         tmp.emplace("OpCompositeExtract", spv::Op::OpCompositeExtract);
         tmp.emplace("OpTypeGraphARM", spv::Op::OpTypeGraphARM);
         tmp.emplace("OpExtInstImport", spv::Op::OpExtInstImport);
+        tmp.emplace("OpString", spv::Op::OpString);
         tmp.emplace("OpGraphInputARM", spv::Op::OpGraphInputARM);
         tmp.emplace("OpGraphSetOutputARM", spv::Op::OpGraphSetOutputARM);
         tmp.emplace("OpGraphARM", spv::Op::OpGraphARM);
@@ -175,6 +176,7 @@ const std::unordered_map<spv::Op, std::string>& GetOpToStringMap()
         tmp.emplace(spv::Op::OpCompositeExtract, "OpCompositeExtract");
         tmp.emplace(spv::Op::OpTypeGraphARM, "OpTypeGraphARM");
         tmp.emplace(spv::Op::OpExtInstImport, "OpExtInstImport");
+        tmp.emplace(spv::Op::OpString, "OpString");
         tmp.emplace(spv::Op::OpGraphInputARM, "OpGraphInputARM");
         tmp.emplace(spv::Op::OpGraphSetOutputARM, "OpGraphSetOutputARM");
         tmp.emplace(spv::Op::OpGraphARM, "OpGraphARM");
@@ -314,6 +316,7 @@ unsigned int GetResultIdPosition(const spv::Op op)
         case spv::Op::OpTypeTensorARM:
         case spv::Op::OpTypePointer:
         case spv::Op::OpTypeGraphARM:
+        case spv::Op::OpString:
         case spv::Op::OpExtInstImport: return 0;
         case spv::Op::OpConstant:
         case spv::Op::OpConstantTrue:
