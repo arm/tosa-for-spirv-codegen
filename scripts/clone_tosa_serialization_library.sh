@@ -20,6 +20,6 @@ AssertZeroExitCode "Cloning TOSA Serialization Library repository failed"
 git -C $TOSA_TOOLS_DIR checkout $TOSA_SERIALIZATION_LIB_REVISION
 AssertZeroExitCode "Checking out TOSA Serialization Library revision $TOSA_SERIALIZATION_LIB_REVISION failed"
 
-# Initialise Flatbuffers dependency, which is currently v2.0.6
+# Initialise Flatbuffers dependency
 git -C $TOSA_TOOLS_DIR submodule update --init --recursive
 AssertZeroExitCode "Initializing TOSA Serialization Library submodules failed"

@@ -12,7 +12,7 @@ $TosaToolsDir = Join-Path $ExternalDir "tosa-tools"
 New-Item -ItemType Directory -Force -Path $TosaToolsDir | Out-Null
 git clone "https://gitlab.arm.com/tosa/tosa-tools" $TosaToolsDir
 Push-Location $TosaToolsDir/serialization
-git checkout 988e56145ab66d802ce4a32fa31c0c76e5c801f9
+git checkout 5cb61332666c6d1ee56ef4c227b20e91a9c3cc0c
 git submodule update --init --recursive
 Pop-Location
 

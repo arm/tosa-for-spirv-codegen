@@ -3,7 +3,7 @@
 ## Introduction
 
 The tosa_for_spirv_codegen project provides a lightweight set of APIs and tools for generating valid
-SPIR-V™ binary from TOSA-based data structures, without using MLIR or other compiler frameworks.
+SPIR-V™ binaries from TOSA-based data structures, without using MLIR, LLVM™, or other compiler frameworks.
 
 The core library exposes a TOSA graph builder and lower-level SPIR-V construction APIs. Additional
 libraries and command-line tools under `tools/` support TOSA serialization parsing, VGF output,
@@ -504,8 +504,8 @@ External dependencies used by tosa-for-spirv-codegen:
 | [SPIRV-Headers](https://github.com/KhronosGroup/SPIRV-Headers)           | Khronos Group Inc | Machine-readable files for the SPIR-V Registry               | 575b6512579ebde466ed3dfc04e413439d14d95d              |
 | [SPIRV-Tools](https://github.com/KhronosGroup/SPIRV-Tools)               | Khronos Group Inc | API and commands for processing SPIR-V modules               | f80351511e9c4672e284842c7b124315c511078a              |
 | [TOSA Serialization Library](https://gitlab.arm.com/tosa/tosa-tools)     | Apache-2.0        | Provides methods to read and write serialized TOSA graphs    | 5cb61332666c6d1ee56ef4c227b20e91a9c3cc0c (v2026.05.0) |
-| [JSON for Modern C++](https://github.com/nlohmann/json/)                 | MIT               | Provides methods to read and write JSON                      | 3.11.2                                                |
-| [argparse](https://github.com/p-ranav/argparse)                          | MIT               | Provides methods to parse command-line arguments             | v3.0                                                  |
+| [JSON for Modern C++](https://github.com/nlohmann/json/)                 | MIT               | Provides methods to read and write JSON                      | 3.11.3                                                |
+| [argparse](https://github.com/p-ranav/argparse)                          | MIT               | Provides methods to parse command-line arguments             | v3.1                                                  |
 | [ai-ml-sdk-vgf-lib](https://github.com/arm/ai-ml-sdk-vgf-library)        | Apache-2.0        | Provides methods to encode SPIR-V TOSA graph into vgf format | f5814b5977aa7b708a956cf02bfca28969defe16              |
 | [CMake](https://github.com/Kitware/CMake)                                | BSD 3-Clause      | C++ build tool                                               | v3.25.0                                               |
 
@@ -533,3 +533,4 @@ Copyright (c) 2023-2026 Arm Limited.
 SPIR-V is a trademark of the Khronos Group Inc.
 Android is a trademark of Google Inc.
 CMake is a trademark of Kitware Inc.
+LLVM is a trademark of LLVM Foundation.

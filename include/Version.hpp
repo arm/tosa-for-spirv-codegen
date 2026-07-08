@@ -10,9 +10,9 @@
 #define STRINGIFY_MACRO(s) #s
 
 // tosa_for_spirv_codegen version components
-#define TFSC_MAJOR_VERSION 1
+#define TFSC_MAJOR_VERSION 2
 #define TFSC_MINOR_VERSION 0
-#define TFSC_PATCH_VERSION 1
+#define TFSC_PATCH_VERSION 0
 
 /// TFSC_VERSION: "X.Y.Z"
 /// where:
