@@ -9,8 +9,8 @@ TosaSerializationParser API Usage
 
 .. include:: ../generated/README.md
     :parser: myst_parser.sphinx_
-    :start-after: ## TosaSerializationParser API Usage
-    :end-before: ## Graph API Usage
+    :start-after: ### TOSA Serialization Parser
+    :end-before: ### VGF Writer
 
 Parser API Reference
 -------------------

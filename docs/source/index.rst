@@ -20,7 +20,7 @@ tosa_for_spirv_codegen
 .. include:: ../generated/README.md
     :parser: myst_parser.sphinx_
     :start-after: ## Introduction
-    :end-before: ## How to get started
+    :end-before: ## Build
 
 .. toctree::
     :maxdepth: 1

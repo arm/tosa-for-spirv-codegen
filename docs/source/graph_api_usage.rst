@@ -9,8 +9,8 @@ Graph API Usage
 
 .. include:: ../generated/README.md
     :parser: myst_parser.sphinx_
-    :start-after: ## Graph API Usage
-    :end-before: ## Doxygen & Sphinx Documentation
+    :start-after: ## Core Library APIs
+    :end-before: ## Tools
 
 Graph API Reference
 -------------------

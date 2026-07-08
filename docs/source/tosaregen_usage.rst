@@ -9,5 +9,5 @@ TosaRegen Usage
 
 .. include:: ../generated/README.md
     :parser: myst_parser.sphinx_
-    :start-after: ## TosaRegen Usage
-    :end-before: ## Dependencies
+    :start-after: ### TosaRegen
+    :end-before: ### Model Comparison

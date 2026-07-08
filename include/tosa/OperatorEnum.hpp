@@ -1,5 +1,5 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -10,7 +10,6 @@
 // tosa-for-spirv-codegen's shorthand namespace
 namespace tfsc::tosa
 {
-// See tosa-for-spirv-codegen/python/source_generator.py and README
 // THIS SECTION IS GENERATED WITH TOSA 1.0. DO NOT EDIT!
 // OPERATOR ENUM SECTION BEGIN
 enum class OperatorEnum

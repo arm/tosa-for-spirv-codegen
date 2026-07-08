@@ -6,7 +6,6 @@
 // This file is included inside tfsc::tosa::Graph and intentionally contains
 // Graph member function declarations/definitions only.
 
-// See tosa_for_spirv_codegen/python/source_generator.py and README
 // THIS SECTION IS GENERATED WITH TOSA 1.0. DO NOT EDIT!
 // GRAPH OPERATOR HELPER FUNCTION BEGIN
 /// Function used to add a ArgMax operator to the Graph

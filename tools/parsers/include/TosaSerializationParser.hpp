@@ -1,10 +1,9 @@
 //
-// Copyright © 2023-2025 Arm Ltd and Contributors. All rights reserved.
+// Copyright © 2023-2026 Arm Ltd and Contributors. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
 
 // THIS FILE IS GENERATED WITH TOSA 1.0. DO NOT EDIT!
-// See tosa2spirv/python/source_generator.py and README
 
 #pragma once
 #include "IParser.hpp"

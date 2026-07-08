@@ -9,8 +9,8 @@ Building tosa_for_spirv_codegen on Native / Android
 ----------------------------------------------------
 .. include:: ../generated/README.md
     :parser: myst_parser.sphinx_
-    :start-after: ## How to get started
-    :end-before: ## Generator Usage
+    :start-after: ## Build
+    :end-before: ## Core Library APIs
 
 Building tosa_for_spirv_codegen on Windows
 -------------------------------------------

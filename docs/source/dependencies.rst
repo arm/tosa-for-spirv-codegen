@@ -7,5 +7,5 @@ Dependencies
 
 .. include:: ../generated/README.md
     :parser: myst_parser.sphinx_
-    :start-after: ## Dependencies
+    :start-after: ### Dependencies
     :end-before: ## License

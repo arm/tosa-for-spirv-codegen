@@ -10,7 +10,6 @@
 namespace tfsc::tosa
 {
 
-// See tosa2spirv/python/source_generator.py and README
 // THIS SECTION IS GENERATED WITH TOSA 1.0. DO NOT EDIT!
 
 OperatorDefinition GetOperatorDefinition(const OperatorEnum op)
