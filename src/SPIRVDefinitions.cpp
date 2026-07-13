@@ -16,7 +16,12 @@ using namespace tfsc::tosa;
 
 namespace
 {
-size_t GetWordWidth(const DataType dataType) { return dataType == DataType::int48_t ? 2u : 1u; }
+bool IsTwoWordInteger(const DataType dataType)
+{
+    return dataType == DataType::int48_t || dataType == DataType::int64_t;
+}
+
+size_t GetWordWidth(const DataType dataType) { return IsTwoWordInteger(dataType) ? 2u : 1u; }
 
 size_t GetWordCount(const Tensor& tensor)
 {
@@ -93,8 +98,10 @@ Operand CreateDataType(const DataType datatype, Module& module)
         case DataType::float16_t: return module.EmplaceInstruction(Op::OpTypeFloat, RESID, Operand{16U});
         case DataType::float32_t: return module.EmplaceInstruction(Op::OpTypeFloat, RESID, Operand{32U});
         case DataType::bfloat16_t:
-            return module.EmplaceInstruction(
-                Op::OpTypeFloat, RESID, Operand{16U}, Operand{FPEncoding::FPEncodingBFloat16KHR});
+            return module.EmplaceInstruction(Op::OpTypeFloat,
+                                             RESID,
+                                             Operand{16U},
+                                             Operand{FPEncoding::FPEncodingBFloat16KHR});
         case DataType::bool_t: return module.EmplaceInstruction(Op::OpTypeBool, RESID);
         case DataType::null_t:
             return Operand{module.EmplaceError(static_cast<uint8_t>(tfsc::TFSCError::UnsupportedType),
@@ -113,12 +120,22 @@ Operand CreateConstant(const uint32_t value, const DataType dataType, Module& mo
         const auto opConstant = value != 0 ? Op::OpConstantTrue : Op::OpConstantFalse;
         return module.EmplaceInstruction(opConstant, constTypeId, RESID);
     }
+    if (IsTwoWordInteger(dataType))
+    {
+        return module.EmplaceInstruction(Op::OpConstant, constTypeId, RESID, Operand{value}, Operand{0u});
+    }
     return module.EmplaceInstruction(Op::OpConstant, constTypeId, RESID, Operand{value});
 }
 
-Operand CreateConstantDouble(const uint32_t valueLow, const uint32_t valueHigh, Module& module)
+Operand CreateConstantDouble(const uint32_t valueLow, const uint32_t valueHigh, Module& module, const DataType dataType)
 {
-    auto constTypeId = CreateDataType(DataType::int48_t, module);
+    if (!IsTwoWordInteger(dataType))
+    {
+        return Operand{module.EmplaceError(static_cast<uint8_t>(tfsc::TFSCError::UnsupportedType),
+                                           "CreateConstantDouble: data type is not a 64-bit integer type")};
+    }
+
+    auto constTypeId = CreateDataType(dataType, module);
     return module.EmplaceInstruction(Op::OpConstant, constTypeId, RESID, Operand{valueLow}, Operand{valueHigh});
 }
 
@@ -138,9 +155,15 @@ Operand CreateConstantComposite(const std::vector<uint32_t>& array,
         return module.EmplaceInstruction(Op::OpConstantNull, resultType, RESID);
     }
 
-    if (constituentType == DataType::int48_t)
+    if (IsTwoWordInteger(constituentType))
     {
-        auto constTypeId = CreateDataType(DataType::int48_t, module);
+        if (array.size() % 2u != 0u)
+        {
+            return Operand{module.EmplaceError(static_cast<uint8_t>(tfsc::TFSCError::InvalidAttribute),
+                                               "CreateConstantComposite: two-word integer data has odd word count")};
+        }
+
+        auto constTypeId = CreateDataType(constituentType, module);
         for (auto val = array.begin(); val != array.end();)
         {
             const auto low = *val++;

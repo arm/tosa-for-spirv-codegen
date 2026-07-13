@@ -97,25 +97,18 @@ void WriteOperand(const Operand& operand, std::vector<uint32_t>& binary)
         case LITERAL_STRING:
         {
             const auto* str = operand.m_LiteralStr;
-            const char* data = str->c_str();
-            const size_t numWords = str->size() / 4;
-
-            for (size_t idx = 0; idx < numWords; ++idx)
+            const size_t numBytes = str->size() + 1u;
+            for (size_t wordBegin = 0; wordBegin < numBytes; wordBegin += 4u)
             {
-                binary.push_back(*reinterpret_cast<const uint32_t*>(&data[4 * idx]));
-            }
-
-            const uint32_t remainder = str->size() % 4;
-            uint32_t lastWord = 0;
-            if (remainder)
-            {
-                for (size_t idx = 0; idx < remainder; ++idx)
+                uint32_t word = 0;
+                for (size_t idx = 0; idx < 4u && wordBegin + idx < numBytes; ++idx)
                 {
-                    lastWord |= static_cast<uint32_t>(data[4 * numWords + idx]) << (8 * idx);
+                    const auto byte =
+                        wordBegin + idx < str->size() ? static_cast<uint8_t>((*str)[wordBegin + idx]) : uint8_t{0};
+                    word |= static_cast<uint32_t>(byte) << (8u * idx);
                 }
+                binary.push_back(word);
             }
-
-            binary.push_back(lastWord);
             break;
         }
         case RES_ID:

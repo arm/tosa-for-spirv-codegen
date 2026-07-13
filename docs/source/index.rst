@@ -1,5 +1,5 @@
 ..
-  SPDX-FileCopyrightText: Copyright 2025 Arm Limited and/or its affiliates <open-source-office@arm.com>
+  SPDX-FileCopyrightText: Copyright 2025-2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
   SPDX-License-Identifier: Apache-2.0
 
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -28,7 +28,7 @@ tosa_for_spirv_codegen
 
     building
     parser_usage
-    graph_api_usage
+    core_library
     tosaregen_usage
     dependencies
     license

@@ -66,6 +66,10 @@ class Module
     public:
     /// Construct a Module with the default instruction ordering policy.
     Module();
+    Module(const Module&) = delete;
+    Module& operator=(const Module&) = delete;
+    Module(Module&&) noexcept = default;
+    Module& operator=(Module&&) noexcept = default;
 
     /// Construct a Module with an arbitrary ordering callable.
     /// The callable must have signature
@@ -107,10 +111,10 @@ class Module
     /// @param[in] operandArgs operands of the Instruction
     /// @return An operand pointing to either the newly created Instruction or
     /// to a matching Instruction already existing in the Module
-    template <typename... OperandArgs,
-              std::enable_if_t<(sizeof...(OperandArgs) > 0 &&
-                                (... && std::is_constructible<Operand, OperandArgs&&>::value)),
-                               int> = 0>
+    template <
+        typename... OperandArgs,
+        std::enable_if_t<(sizeof...(OperandArgs) > 0 && (... && std::is_constructible<Operand, OperandArgs&&>::value)),
+                         int> = 0>
     Operand EmplaceInstruction(spv::Op opCode, OperandArgs&&... operandArgs)
     {
         std::vector<Operand> operands;
@@ -138,10 +142,10 @@ class Module
     /// @param[in] opCode opcode of the Instruction
     /// @param[in] operandArgs operands of the Instruction
     /// @return An operand pointing the newly created Instruction
-    template <typename... OperandArgs,
-              std::enable_if_t<(sizeof...(OperandArgs) > 0 &&
-                                (... && std::is_constructible<Operand, OperandArgs&&>::value)),
-                               int> = 0>
+    template <
+        typename... OperandArgs,
+        std::enable_if_t<(sizeof...(OperandArgs) > 0 && (... && std::is_constructible<Operand, OperandArgs&&>::value)),
+                         int> = 0>
     Operand EmplaceInstructionNonUnique(spv::Op opCode, OperandArgs&&... operandArgs)
     {
         std::vector<Operand> operands;

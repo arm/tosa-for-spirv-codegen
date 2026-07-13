@@ -77,6 +77,46 @@ TEST(GraphRuntimeChecks, AddOperatorTooFewInputs)
     EXPECT_NE(GetErrorMsg(result[0]).find("inputs"), std::string::npos);
 }
 
+TEST(GraphRuntimeChecks, AddOperatorTooManyInputsForFixedArityOp)
+{
+    GraphErrorFixture f;
+
+    auto result =
+        f.graph->AddOperator(OperatorEnum::Abs, {f.validInput, f.validInput}, {Tensor{DataType::int32_t, {1, 2, 3}}});
+
+    ASSERT_EQ(result.size(), 1u);
+    EXPECT_TRUE(IsError(result[0]));
+    EXPECT_EQ(CheckError(result[0]), TFSCError::InvalidTensor);
+    EXPECT_NE(GetErrorMsg(result[0]).find("inputs"), std::string::npos);
+}
+
+TEST(GraphRuntimeChecks, AddOperatorWrongOutputCount)
+{
+    GraphErrorFixture f;
+
+    auto result = f.graph->AddOperator(OperatorEnum::Rfft2d,
+                                       {f.validInput},
+                                       {Tensor{DataType::int32_t, {1, 2, 3}}},
+                                       {Attribute{0}});
+
+    ASSERT_EQ(result.size(), 1u);
+    EXPECT_TRUE(IsError(result[0]));
+    EXPECT_EQ(CheckError(result[0]), TFSCError::InvalidTensor);
+    EXPECT_NE(GetErrorMsg(result[0]).find("outputs"), std::string::npos);
+}
+
+TEST(GraphRuntimeChecks, AddOperatorUnsupportedEnum)
+{
+    GraphErrorFixture f;
+
+    auto result =
+        f.graph->AddOperator(static_cast<OperatorEnum>(9999), {f.validInput}, {Tensor{DataType::int32_t, {1, 2, 3}}});
+
+    ASSERT_EQ(result.size(), 1u);
+    EXPECT_TRUE(IsError(result[0]));
+    EXPECT_EQ(CheckError(result[0]), TFSCError::UnsupportedOp);
+}
+
 // ==================== AddOperator: wrong attribute count ====================
 
 TEST(GraphRuntimeChecks, AddOperatorWrongAttributeCount)
@@ -91,6 +131,22 @@ TEST(GraphRuntimeChecks, AddOperatorWrongAttributeCount)
     EXPECT_TRUE(IsError(result[0]));
     EXPECT_EQ(CheckError(result[0]), TFSCError::MissingAttribute);
     EXPECT_NE(GetErrorMsg(result[0]).find("attributes"), std::string::npos);
+}
+
+TEST(GraphRuntimeChecks, AddOperatorRejectsEmptyScalarAttributeData)
+{
+    GraphErrorFixture f;
+
+    const Attribute emptyAxis(std::vector<uint32_t>{}, DataType::uint32_t, {1});
+    auto result = f.graph->AddOperator(OperatorEnum::Reverse,
+                                       {f.validInput},
+                                       {Tensor{DataType::int32_t, {1, 2, 3}}},
+                                       {emptyAxis});
+
+    ASSERT_EQ(result.size(), 1u);
+    EXPECT_TRUE(IsError(result[0]));
+    EXPECT_EQ(CheckError(result[0]), TFSCError::InvalidAttribute);
+    EXPECT_NE(GetErrorMsg(result[0]).find("word count"), std::string::npos);
 }
 
 // ==================== AddOperator: empty outputs ====================

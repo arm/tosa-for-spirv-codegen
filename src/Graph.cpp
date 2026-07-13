@@ -10,7 +10,10 @@
 #include <spirv/SPIRVDefinitions.hpp>
 
 #include <algorithm>
+#include <cstdint>
+#include <limits>
 #include <string>
+#include <vector>
 
 namespace tfsc::tosa
 {
@@ -41,25 +44,27 @@ ResId Graph::AddInput(const Tensor& input, const unsigned int bindingId)
     const auto inputId = CreateConstant(static_cast<uint32_t>(m_Inputs.size()), DataType::uint32_t, *m_Module);
 
     auto tensor = CreateTensor(input, *m_Module);
-    auto uniformConstantPtr = m_Module->EmplaceInstruction(
-        Op::OpTypePointer, RESID, Operand{static_cast<uint32_t>(StorageClass::StorageClassUniformConstant)}, tensor);
+    auto uniformConstantPtr =
+        m_Module->EmplaceInstruction(Op::OpTypePointer,
+                                     RESID,
+                                     Operand{static_cast<uint32_t>(StorageClass::StorageClassUniformConstant)},
+                                     tensor);
 
-    const auto opVariable =
-        m_Module->EmplaceInstructionNonUnique(Op::OpVariable,
-                                              uniformConstantPtr,
-                                              RESID,
-                                              Operand{static_cast<uint32_t>(
-                                                  StorageClass::StorageClassUniformConstant)});
-
-    m_Module->EmplaceInstruction(Op::OpDecorate,
-                                  opVariable,
-                                  Operand{static_cast<uint32_t>(Decoration::DecorationDescriptorSet)},
-                                  Operand{0u});
+    const auto opVariable = m_Module->EmplaceInstructionNonUnique(
+        Op::OpVariable,
+        uniformConstantPtr,
+        RESID,
+        Operand{static_cast<uint32_t>(StorageClass::StorageClassUniformConstant)});
 
     m_Module->EmplaceInstruction(Op::OpDecorate,
-                                  opVariable,
-                                  Operand{static_cast<uint32_t>(Decoration::DecorationBinding)},
-                                  Operand{bindingId});
+                                 opVariable,
+                                 Operand{static_cast<uint32_t>(Decoration::DecorationDescriptorSet)},
+                                 Operand{0u});
+
+    m_Module->EmplaceInstruction(Op::OpDecorate,
+                                 opVariable,
+                                 Operand{static_cast<uint32_t>(Decoration::DecorationBinding)},
+                                 Operand{bindingId});
 
     m_Inputs.emplace_back(opVariable.m_InstructionPtr);
     return m_Module->EmplaceInstruction(Op::OpGraphInputARM, tensor, RESID, inputId).m_InstructionPtr;
@@ -88,25 +93,27 @@ void Graph::AddOutput(const ResId outputTensor, const unsigned int bindingId)
 
     m_Module->EmplaceInstruction(Op::OpGraphSetOutputARM, Operand{outputTensor}, outputIdOperand);
 
-    auto uniformConstantPtr = m_Module->EmplaceInstruction(
-        Op::OpTypePointer, RESID, Operand{static_cast<uint32_t>(StorageClass::StorageClassUniformConstant)}, tensor);
+    auto uniformConstantPtr =
+        m_Module->EmplaceInstruction(Op::OpTypePointer,
+                                     RESID,
+                                     Operand{static_cast<uint32_t>(StorageClass::StorageClassUniformConstant)},
+                                     tensor);
 
-    const auto opVariable =
-        m_Module->EmplaceInstructionNonUnique(Op::OpVariable,
-                                              uniformConstantPtr,
-                                              RESID,
-                                              Operand{static_cast<uint32_t>(
-                                                  StorageClass::StorageClassUniformConstant)});
-
-    m_Module->EmplaceInstruction(Op::OpDecorate,
-                                  opVariable,
-                                  Operand{static_cast<uint32_t>(Decoration::DecorationDescriptorSet)},
-                                  Operand{0u});
+    const auto opVariable = m_Module->EmplaceInstructionNonUnique(
+        Op::OpVariable,
+        uniformConstantPtr,
+        RESID,
+        Operand{static_cast<uint32_t>(StorageClass::StorageClassUniformConstant)});
 
     m_Module->EmplaceInstruction(Op::OpDecorate,
-                                  opVariable,
-                                  Operand{static_cast<uint32_t>(Decoration::DecorationBinding)},
-                                  Operand{bindingId});
+                                 opVariable,
+                                 Operand{static_cast<uint32_t>(Decoration::DecorationDescriptorSet)},
+                                 Operand{0u});
+
+    m_Module->EmplaceInstruction(Op::OpDecorate,
+                                 opVariable,
+                                 Operand{static_cast<uint32_t>(Decoration::DecorationBinding)},
+                                 Operand{bindingId});
 
     m_Outputs.emplace_back(opVariable.m_InstructionPtr);
 }
@@ -151,8 +158,72 @@ ResId Graph::AddTensorConstant(const Attribute& attribute)
 // Forward declaration of the static helper function ChainConcat.
 static Operand ChainConcat(Module& spirvModule,
                            const std::vector<Operand>& operands,
-                           const std::vector<unsigned int>& oShape,
-                           const uint16_t& maxOperands);
+                           const Tensor& outputTensor,
+                           uint16_t maxOperands);
+
+static bool IsTwoWordInteger(const DataType dataType)
+{
+    return dataType == DataType::int48_t || dataType == DataType::int64_t;
+}
+
+static size_t GetScalarWordCount(const DataType dataType) { return IsTwoWordInteger(dataType) ? 2u : 1u; }
+
+static bool TryGetLiteralWord(const Operand& operand, uint32_t& value)
+{
+    if (operand.m_Type != INSTRUCTION_POINTER || operand.m_InstructionPtr == nullptr)
+    {
+        return false;
+    }
+
+    const auto& instruction = *operand.m_InstructionPtr;
+    if (instruction.GetOpCode() != Op::OpConstant || instruction.m_Operands.size() < 3u ||
+        instruction.m_Operands[2].m_Type != LITERAL_WORD)
+    {
+        return false;
+    }
+
+    value = instruction.m_Operands[2].m_LiteralWord;
+    return true;
+}
+
+static bool TryGetTensorShape(const Instruction* tensorType, std::vector<uint32_t>& shape)
+{
+    if (tensorType == nullptr || tensorType->GetOpCode() != Op::OpTypeTensorARM || tensorType->m_Operands.size() < 4u ||
+        tensorType->m_Operands[3].m_Type != INSTRUCTION_POINTER)
+    {
+        return false;
+    }
+
+    const auto* shapeConstant = tensorType->m_Operands[3].m_InstructionPtr;
+    if (shapeConstant == nullptr || shapeConstant->GetOpCode() != Op::OpConstantComposite)
+    {
+        return false;
+    }
+
+    shape.clear();
+    shape.reserve(shapeConstant->m_Operands.size() - 2u);
+    for (auto it = shapeConstant->m_Operands.begin() + 2; it != shapeConstant->m_Operands.end(); ++it)
+    {
+        if (it->m_Type != INSTRUCTION_POINTER || it->m_InstructionPtr == nullptr ||
+            it->m_InstructionPtr->GetOpCode() != Op::OpConstant || it->m_InstructionPtr->m_Operands.size() < 3u)
+        {
+            return false;
+        }
+        shape.push_back(it->m_InstructionPtr->m_Operands[2].m_LiteralWord);
+    }
+    return true;
+}
+
+static bool TryGetOperandTensorShape(const Operand& operand, std::vector<uint32_t>& shape)
+{
+    if (operand.m_Type != INSTRUCTION_POINTER || operand.m_InstructionPtr == nullptr ||
+        operand.m_InstructionPtr->m_Operands.empty() ||
+        operand.m_InstructionPtr->m_Operands[0].m_Type != INSTRUCTION_POINTER)
+    {
+        return false;
+    }
+    return TryGetTensorShape(operand.m_InstructionPtr->m_Operands[0].m_InstructionPtr, shape);
+}
 
 static bool HasInstructionOfType(const Module& module, const Op opCode)
 {
@@ -282,20 +353,31 @@ std::vector<ResId> Graph::AddOperator(const OperatorEnum operatorType,
         }
     }
 
-    // --- Validate output count ---
-    if (outputs.empty() || outputs.size() > 2)
+    const auto tosaInstruction = GetTOSAInstructions(operatorType);
+    if (tosaInstruction == TOSAInstructionsMax)
     {
-        return {m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::InvalidTensor),
-                                       "AddOperator: expected 1 or 2 outputs, got " + std::to_string(outputs.size()))};
+        return {m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::UnsupportedOp),
+                                       "AddOperator: unsupported operator")};
     }
 
     // --- Validate counts against the operator schema ---
     const auto definition = GetOperatorDefinition(operatorType);
-    if (definition.m_InputSize != 0 && inputs.size() < definition.m_InputSize)
+    if (outputs.size() != definition.m_OutputSize)
     {
         return {m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::InvalidTensor),
-                                       "AddOperator: expected at least " + std::to_string(definition.m_InputSize) +
-                                           " inputs, got " + std::to_string(inputs.size()))};
+                                       "AddOperator: expected " + std::to_string(definition.m_OutputSize) +
+                                           " outputs, got " + std::to_string(outputs.size()))};
+    }
+
+    const bool isVariadicConcat = operatorType == OperatorEnum::Concat;
+    const bool invalidInputCount =
+        isVariadicConcat ? inputs.size() < definition.m_InputSize : inputs.size() != definition.m_InputSize;
+    if (invalidInputCount)
+    {
+        return {m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::InvalidTensor),
+                                       "AddOperator: expected " + (isVariadicConcat ? std::string("at least ") : "") +
+                                           std::to_string(definition.m_InputSize) + " inputs, got " +
+                                           std::to_string(inputs.size()))};
     }
     if (definition.m_AttributeSize != attributes.size())
     {
@@ -346,13 +428,21 @@ std::vector<ResId> Graph::AddOperator(const OperatorEnum operatorType,
         if (expectedIt->m_Category == Category::Scalar || expectedIt->m_Category == Category::Enum)
         {
             const auto dataType = attribute.GetTensor().GetDataType();
-            if (dataType == DataType::int48_t)
+            const auto& data = attribute.GetData();
+            const auto expectedWordCount = GetScalarWordCount(dataType);
+            if (data.size() != expectedWordCount)
             {
-                operands.push_back(CreateConstantDouble(attribute.GetData()[0], attribute.GetData()[0], *m_Module));
+                return {m_Module->EmplaceError(static_cast<uint8_t>(TFSCError::InvalidAttribute),
+                                               "AddOperator: scalar or enum attribute data has invalid word count")};
+            }
+
+            if (IsTwoWordInteger(dataType))
+            {
+                operands.push_back(CreateConstantDouble(data[0], data[1], *m_Module, dataType));
             }
             else
             {
-                operands.push_back(CreateConstant(attribute.GetData()[0], dataType, *m_Module));
+                operands.push_back(CreateConstant(data[0], dataType, *m_Module));
             }
         }
         else
@@ -373,7 +463,7 @@ std::vector<ResId> Graph::AddOperator(const OperatorEnum operatorType,
     constexpr uint16_t maxSpirvOperands = 250;
     if (operatorType == OperatorEnum::Concat && operands.size() > maxSpirvOperands)
     {
-        operatorResId = ChainConcat(*m_Module, operands, outputs[0].GetTensorShape(), maxSpirvOperands);
+        operatorResId = ChainConcat(*m_Module, operands, outputs[0], maxSpirvOperands);
     }
     else
     {
@@ -383,16 +473,16 @@ std::vector<ResId> Graph::AddOperator(const OperatorEnum operatorType,
     if (outputs.size() == 2)
     {
         auto output0CompositeExtractInst0 = m_Module->EmplaceInstruction(Op::OpCompositeExtract,
-                                                                          output0TensorTypeOp,
-                                                                          RESID,
-                                                                          operatorResId,
-                                                                          Operand{0u});
+                                                                         output0TensorTypeOp,
+                                                                         RESID,
+                                                                         operatorResId,
+                                                                         Operand{0u});
 
         auto output0CompositeExtractInst1 = m_Module->EmplaceInstruction(Op::OpCompositeExtract,
-                                                                          output1TensorTypeOp,
-                                                                          RESID,
-                                                                          operatorResId,
-                                                                          Operand{1u});
+                                                                         output1TensorTypeOp,
+                                                                         RESID,
+                                                                         operatorResId,
+                                                                         Operand{1u});
 
         return {output0CompositeExtractInst0.m_InstructionPtr, output0CompositeExtractInst1.m_InstructionPtr};
     }
@@ -446,53 +536,106 @@ void Graph::FinalizeGraph()
 /// Function made to handle Concats with > 255 Operands which is the limit.
 static Operand ChainConcat(Module& spirvModule,
                            const std::vector<Operand>& operands,
-                           const std::vector<unsigned int>& oShape,
-                           const uint16_t& maxOperands)
+                           const Tensor& outputTensor,
+                           const uint16_t maxOperands)
 {
-    std::vector<unsigned int> shape = oShape;
+    if (operands.size() < 6u)
+    {
+        return Operand{spirvModule.EmplaceError(static_cast<uint8_t>(TFSCError::InternalError),
+                                                "ChainConcat: missing concat operands")};
+    }
 
     const Operand& version = operands[2];
     const Operand& opEnum = operands[3];
     const Operand& concatAxis = operands[4];
 
-    // Store final output shape
-    uint16_t outputAxisShape = static_cast<uint16_t>(shape.back());
-
-    std::vector<Operand> concatInputs(operands.begin() + 4, operands.end());
-    auto it = concatInputs.begin();
-    auto end = concatInputs.end();
-
-    shape.back() = maxOperands;
-    Operand previousConcat;
-    uint16_t isFirst = 1;
-
-    // Following chunks so we can chain Concats together.
-    for (int16_t i = -1; i < (outputAxisShape / maxOperands); ++i)
+    uint32_t axisValue = 0;
+    if (!TryGetLiteralWord(concatAxis, axisValue))
     {
-        // First iteration needs a size of 2 more for the previous concat + concatAxis
-        // If this is the first iteration value will be 251 otherwise 249.
-        unsigned int allowed = static_cast<unsigned int>(maxOperands - 1) + static_cast<unsigned int>(isFirst) * 2u;
-        unsigned int count = std::min(allowed, static_cast<unsigned int>(end - it));
+        return Operand{spirvModule.EmplaceError(static_cast<uint8_t>(TFSCError::InvalidAttribute),
+                                                "ChainConcat: concat axis is not a scalar constant")};
+    }
 
-        shape.back() += count * (1 - isFirst);
-        Tensor chunkTensor = Tensor(DataType::uint8_t, shape);
+    const auto& outputShape = outputTensor.GetTensorShape();
+    if (axisValue >= outputShape.size())
+    {
+        return Operand{spirvModule.EmplaceError(static_cast<uint8_t>(TFSCError::InvalidAttribute),
+                                                "ChainConcat: concat axis is outside the output rank")};
+    }
+    const auto axis = static_cast<size_t>(axisValue);
+
+    auto it = operands.begin() + 5;
+    const auto end = operands.end();
+
+    Operand previousConcat;
+    uint64_t previousAxisExtent = 0u;
+
+    while (it != end)
+    {
+        const bool hasPreviousConcat = previousConcat.m_Type == INSTRUCTION_POINTER;
+        const size_t overhead = hasPreviousConcat ? 6u : 5u;
+        if (maxOperands <= overhead)
+        {
+            return Operand{spirvModule.EmplaceError(static_cast<uint8_t>(TFSCError::InternalError),
+                                                    "ChainConcat: operand limit is too small")};
+        }
+
+        const size_t count = std::min(static_cast<size_t>(maxOperands) - overhead, static_cast<size_t>(end - it));
+        auto shape = outputShape;
+        uint64_t chunkAxisExtent = previousAxisExtent;
+        for (size_t idx = 0; idx < count; ++idx)
+        {
+            std::vector<uint32_t> inputShape;
+            if (!TryGetOperandTensorShape(*(it + static_cast<std::ptrdiff_t>(idx)), inputShape) ||
+                inputShape.size() != outputShape.size())
+            {
+                return Operand{spirvModule.EmplaceError(static_cast<uint8_t>(TFSCError::InvalidTensor),
+                                                        "ChainConcat: input tensor rank does not match output rank")};
+            }
+            for (size_t dim = 0; dim < inputShape.size(); ++dim)
+            {
+                if (dim != axis && inputShape[dim] != outputShape[dim])
+                {
+                    return Operand{spirvModule.EmplaceError(
+                        static_cast<uint8_t>(TFSCError::InvalidTensor),
+                        "ChainConcat: non-axis input tensor dimension does not match output tensor")};
+                }
+            }
+            chunkAxisExtent += inputShape[axis];
+        }
+        if (chunkAxisExtent > std::numeric_limits<uint32_t>::max())
+        {
+            return Operand{spirvModule.EmplaceError(static_cast<uint8_t>(TFSCError::InvalidTensor),
+                                                    "ChainConcat: concat axis dimension overflows uint32_t")};
+        }
+
+        shape[axis] = static_cast<uint32_t>(chunkAxisExtent);
+        Tensor chunkTensor = Tensor(outputTensor.GetDataType(), shape);
         Operand chunkType = CreateTensor(chunkTensor, spirvModule);
 
-        // If not first iteration then concat the axis + previous concat
         std::vector<Operand> chunk;
-        chunk.reserve(count + 6U);
+        chunk.reserve(overhead + count);
         chunk.push_back(chunkType);
         chunk.emplace_back(0U, RES_ID);
         chunk.push_back(version);
         chunk.push_back(opEnum);
-        chunk.emplace_back(isFirst ? Operand{} : concatAxis);
-        chunk.emplace_back(isFirst ? Operand{} : previousConcat);
+        chunk.push_back(concatAxis);
+        if (hasPreviousConcat)
+        {
+            chunk.push_back(previousConcat);
+        }
 
-        chunk.insert(chunk.end(), it, it + count);
-        it += count;
+        const auto countOffset = static_cast<std::ptrdiff_t>(count);
+        chunk.insert(chunk.end(), it, it + countOffset);
+        it += countOffset;
 
         previousConcat = spirvModule.EmplaceInstruction(Op::OpExtInst, std::move(chunk));
-        isFirst = 0;
+        previousAxisExtent = chunkAxisExtent;
+    }
+    if (previousAxisExtent != outputShape[axis])
+    {
+        return Operand{spirvModule.EmplaceError(static_cast<uint8_t>(TFSCError::InvalidTensor),
+                                                "ChainConcat: input axis dimensions do not match output tensor")};
     }
     return previousConcat;
 }

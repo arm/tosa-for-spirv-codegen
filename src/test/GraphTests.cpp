@@ -6,6 +6,7 @@
 #include <AssemblyUtils.hpp>
 #include <Graph.hpp>
 #include <Module.hpp>
+#include <OperatorDefinitions.hpp>
 #include <TosaForSpirvCodegen.hpp>
 #include <ValidationUtils.hpp>
 #include <spirv/SPIRVDefinitions.hpp>
@@ -13,6 +14,9 @@
 #include <gtest/gtest.h>
 #include <spirv-tools/libspirv.hpp>
 #include <spirvmodels/Header.hpp>
+
+#include <set>
+#include <type_traits>
 
 using namespace tfsc;
 using namespace spv;
@@ -75,6 +79,14 @@ TEST(TOSA_FOR_SPIRV_CODEGEN, ModuleCreate)
     EXPECT_TRUE(module);
 }
 
+TEST(TOSA_FOR_SPIRV_CODEGEN, ModuleIsMoveOnly)
+{
+    EXPECT_FALSE(std::is_copy_constructible_v<spirv::Module>);
+    EXPECT_FALSE(std::is_copy_assignable_v<spirv::Module>);
+    EXPECT_TRUE(std::is_move_constructible_v<spirv::Module>);
+    EXPECT_TRUE(std::is_move_assignable_v<spirv::Module>);
+}
+
 TEST(TOSA_FOR_SPIRV_CODEGEN, InitialiseSpirvTools)
 {
     // Test that we can initialise the SpirvTools correctly.
@@ -91,6 +103,18 @@ TEST(TOSA_FOR_SPIRV_CODEGEN, TestModuleInitialization)
     const std::string outputStr(testutils::DisassembleSPIRV(binary, false));
 
     EXPECT_EQ(outputStr, spirvmodels::SPIRV_BASELINE_HEADER);
+}
+
+TEST(TOSA_FOR_SPIRV_CODEGEN, LiteralStringSerializationPacksHighBitBytes)
+{
+    const auto module = CreateModule();
+    ASSERT_TRUE(module);
+
+    module->EmplaceInstruction(Op::OpExtension, spirv::Operand{std::string{"\xC3\xA9", 2u}});
+
+    const auto binary = WriteToBinary(module);
+    EXPECT_NE(std::find(binary.begin(), binary.end(), 0x0000A9C3u), binary.end());
+    EXPECT_EQ(std::find(binary.begin(), binary.end(), 0xFFFFFFC3u), binary.end());
 }
 
 TEST(TOSA_FOR_SPIRV_CODEGEN, FinalizeGraphAutoDetectsCapabilities)
@@ -339,6 +363,39 @@ TEST(GraphTests, CreateCreateConstantCompositeDouble)
     CheckConstantComposite(result.m_InstructionPtr, values, DataType::int48_t, DataType::int48_t);
 }
 
+TEST(GraphTests, CreateConstantCompositeInt48RejectsOddWordCount)
+{
+    const auto sharedModule = CreateModule();
+
+    const auto typeId = CreateTensor(Tensor(DataType::int48_t, {1}), *sharedModule);
+    const auto result = CreateConstantComposite({1u}, typeId, *sharedModule, DataType::int48_t);
+
+    ASSERT_NE(result.m_InstructionPtr, nullptr);
+    EXPECT_TRUE(IsError(result.m_InstructionPtr));
+    EXPECT_EQ(CheckError(result.m_InstructionPtr), TFSCError::InvalidAttribute);
+    EXPECT_TRUE(WriteToBinary(sharedModule).empty());
+}
+
+TEST(GraphTests, CreateConstantCompositeInt64UsesTwoLiteralWords)
+{
+    const auto sharedModule = CreateModule();
+
+    const auto typeId = CreateTensor(Tensor(DataType::int64_t, {1}), *sharedModule);
+    const std::vector<uint32_t> values = {0x33445566u, 0x00001122u};
+    const auto result = CreateConstantComposite(values, typeId, *sharedModule, DataType::int64_t);
+
+    ASSERT_NE(result.m_InstructionPtr, nullptr);
+    ASSERT_EQ(result.m_InstructionPtr->GetOpCode(), Op::OpConstantComposite);
+    ASSERT_EQ(result.m_InstructionPtr->m_Operands.size(), 3u);
+
+    const auto* constant = result.m_InstructionPtr->m_Operands[2].m_InstructionPtr;
+    ASSERT_NE(constant, nullptr);
+    ASSERT_EQ(constant->GetOpCode(), Op::OpConstant);
+    ASSERT_EQ(constant->m_Operands.size(), 4u);
+    EXPECT_EQ(constant->m_Operands[2].m_LiteralWord, values[0]);
+    EXPECT_EQ(constant->m_Operands[3].m_LiteralWord, values[1]);
+}
+
 TEST(GraphTests, CreateConstantCompositeTypedBool)
 {
     const auto sharedModule = CreateModule();
@@ -422,6 +479,84 @@ TEST(GraphTests, AddOperator)
 
     EXPECT_FALSE(result.empty());
     EXPECT_FALSE(tfsc::IsError(result[0]));
+}
+
+TEST(GraphTests, AddOperatorPreservesInt48ScalarHighWord)
+{
+    const auto sharedModule = CreateModule();
+    Graph graph(sharedModule, "Int48ScalarAttribute");
+
+    const Tensor tensor(DataType::int32_t, {1});
+    const ResId input = graph.AddInput(tensor, 0);
+    const int64_t value = 0x0000112233445566LL;
+    const Attribute minValue(std::vector<int64_t>{value}, DataType::int48_t, {1});
+    const Attribute maxValue(std::vector<int64_t>{value}, DataType::int48_t, {1});
+
+    auto result = graph.AddOperator(OperatorEnum::Clamp, {input}, {tensor}, {minValue, maxValue, Attribute{0u}});
+
+    ASSERT_EQ(result.size(), 1u);
+    ASSERT_FALSE(IsError(result[0]));
+    ASSERT_GE(result[0]->m_Operands.size(), 5u);
+
+    const auto* minConstant = result[0]->m_Operands[4].m_InstructionPtr;
+    ASSERT_NE(minConstant, nullptr);
+    ASSERT_EQ(minConstant->GetOpCode(), Op::OpConstant);
+    ASSERT_EQ(minConstant->m_Operands.size(), 4u);
+    EXPECT_EQ(minConstant->m_Operands[2].m_LiteralWord, 0x33445566u);
+    EXPECT_EQ(minConstant->m_Operands[3].m_LiteralWord, 0x00001122u);
+}
+
+TEST(GraphTests, LargeConcatConsumesAllInputsAndKeepsOutputType)
+{
+    const auto sharedModule = CreateModule();
+    Graph graph(sharedModule, "LargeConcat");
+
+    std::vector<ResId> inputs;
+    inputs.reserve(300u);
+    for (uint32_t idx = 0; idx < 300u; ++idx)
+    {
+        inputs.push_back(graph.AddInput(Tensor{DataType::int32_t, {1, 2}}, idx));
+    }
+
+    const Tensor outputTensor(DataType::int32_t, {300, 2});
+    const ResId graphRes = graph.AddConcatOperator(inputs, Attribute{0u}, outputTensor);
+    ASSERT_NE(graphRes, nullptr);
+    ASSERT_FALSE(IsError(graphRes));
+
+    CheckTensorType(graphRes->m_Operands[0].m_InstructionPtr, DataType::int32_t, 2, outputTensor.GetTensorShape());
+
+    const auto isConcatInstruction = [](const spirv::Instruction* instruction) {
+        return instruction != nullptr && instruction->GetOpCode() == Op::OpExtInst &&
+               instruction->m_Operands.size() > 3u && instruction->m_Operands[3].m_Type == spirv::LITERAL_WORD &&
+               instruction->m_Operands[3].m_LiteralWord ==
+                   static_cast<uint32_t>(GetTOSAInstructions(OperatorEnum::Concat));
+    };
+
+    std::set<const spirv::Instruction*> collectedInputs;
+    size_t concatInstructionCount = 0u;
+    const auto collectInputs = [&](const auto& self, const spirv::Instruction* instruction) -> void {
+        ASSERT_TRUE(isConcatInstruction(instruction));
+        ++concatInstructionCount;
+        for (auto operand = instruction->m_Operands.begin() + 5; operand != instruction->m_Operands.end(); ++operand)
+        {
+            ASSERT_EQ(operand->m_Type, spirv::INSTRUCTION_POINTER);
+            const auto* child = operand->m_InstructionPtr;
+            if (isConcatInstruction(child))
+            {
+                self(self, child);
+                continue;
+            }
+            collectedInputs.insert(child);
+        }
+    };
+    collectInputs(collectInputs, graphRes);
+
+    EXPECT_GT(concatInstructionCount, 1u);
+    EXPECT_EQ(collectedInputs.size(), inputs.size());
+    for (const auto* input : inputs)
+    {
+        EXPECT_EQ(collectedInputs.count(input), 1u);
+    }
 }
 
 TEST(GraphTests, AddInput)

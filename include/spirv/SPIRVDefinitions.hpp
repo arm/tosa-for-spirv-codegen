@@ -15,7 +15,10 @@ Operand CreateDataType(tosa::DataType datatype, Module& module);
 
 Operand CreateConstant(uint32_t value, tosa::DataType dataType, Module& module);
 
-Operand CreateConstantDouble(uint32_t valueLow, uint32_t valueHigh, Module& module);
+Operand CreateConstantDouble(uint32_t valueLow,
+                             uint32_t valueHigh,
+                             Module& module,
+                             tosa::DataType dataType = tosa::DataType::int48_t);
 
 Operand CreateConstantComposite(const std::vector<uint32_t>& array,
                                 const Operand& typeId,
