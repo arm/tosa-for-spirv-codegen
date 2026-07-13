@@ -8,9 +8,7 @@ The build-tfsc.ps1 script automates the entire Windows build process. It perform
   - FlatBuffers and the TOSA serialization library
   - argparse and the VGF encoder
 - Configures the main project using CMake
-- Compiles targets:
- - tosa_for_spirv_codegen
- - tosa_for_spirv_tests
+- Builds the configured project and tool targets
 - Runs unit tests using CTest
 
 ## Prerequisites
@@ -33,7 +31,7 @@ This prevents most environment-related build errors.
 From the windows/ directory, run:
 
 ```powershell
-  .\build-tfsc.ps1 -Username <your_username> [-BuildType Release|Debug]
+  .\build-tfsc.ps1 [-BuildType Release|Debug] [-RepoUrl <repo_url>] [-RepoBranch <branch>]
 ```
 
 ## Parameters
@@ -41,8 +39,9 @@ From the windows/ directory, run:
 
 | Parameter    | Description                                                                                                             |
 |--------------|-------------------------------------------------------------------------------------------------------------------------|
-| `-Username`  | (Required) Your Git username                                                                                            |
 | `-BuildType` | (Optional) CMake build type. Default: `Release`<br/>Accepted values: `Release`, `Debug`, `RelWithDebInfo`, `MinSizeRel` |
+| `-RepoUrl`   | (Optional) TFSC repository URL. Default: the public `gitlab.arm.com` repository                                        |
+| `-RepoBranch`| (Optional) TFSC branch to build. Default: `main`                                                                        |
 
 ## Troubleshooting
 
@@ -51,4 +50,4 @@ From the windows/ directory, run:
 | CMake cannot find SPIR-V headers or tools | * Ensure `spirv-headers-install/` and `spirv-tools-install/` exist under `external/` <br> * Check that `CMAKE_PREFIX_PATH` includes these paths (the script sets them automatically, but custom profiles might override them)        |
 | MSVC cannot find headers                  | * Confirm that the `INCLUDE` environment variable contains: <br> `- FlatBuffers/` <br> `- serialization_lib/include/` <br> `- src/, src/include/` <br> `- tools/utils/include/` <br> `- googletest/include/` <br> `- SPIR-V headers` |
 | flatc.exe not found                       | * Check that `flatc.exe` exists under `serialization_lib/third_party/flatbuffers/` <br> * Rerun the script if the serialization library step failed                                                                                  |
-| Authentication errors when cloning        | * Ensure the `-Username` value is correct <br> * Verify that your SSH agent is running and has the right key <br> * Test SSH connection with: <br> ```ssh -T <host>```                                                               |
+| Authentication errors when cloning        | * Verify the repo URL you passed is reachable from your environment <br> * If you use an SSH URL, ensure your SSH agent is running and has the right key <br> * Test SSH connection with: <br> ```ssh -T <host>```                   |

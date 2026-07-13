@@ -4,8 +4,7 @@
 #
 
 param(
-  [Parameter(Mandatory)][string]$ExternalDir,
-  [Parameter(Mandatory)][string]$Username
+  [Parameter(Mandatory)][string]$ExternalDir
 )
 
 $VgfEncoderDir = Join-Path $ExternalDir "vgf_encoder"

@@ -1,5 +1,5 @@
 #
-# Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
@@ -7,9 +7,9 @@
 #$IsWindows = $env:OS -like "*Windows*"
 
 param (
-    [Parameter(Mandatory)]
-    [string]$Username,
-    [string]$BuildType = "Release"
+    [string]$BuildType = "Release",
+    [string]$RepoUrl = "https://gitlab.arm.com/artificial-intelligence/neural-graphics/tosa-for-spirv-codegen.git",
+    [string]$RepoBranch = "main"
 )
 
 function AssertZeroExitCode { 
@@ -23,15 +23,11 @@ function AssertZeroExitCode {
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $RepoRoot  = Join-Path $ScriptDir "tosa-for-spirv-codegen"
 
+Write-Host "+++ Using tosa-for-spirv-codegen branch: $RepoBranch"
+
 Write-Host "+++ Cloning tosa-for-spirv-codegen repo"
 if (!(Test-Path $RepoRoot)) {
-    $user  = $env:GITLAB_USER
-    $token = $env:GITLAB_TOKEN
-    if ($user -and $token) {
-        git clone "https://$user`:$token@gitlab.arm.com/artificial-intelligence/neural-graphics/tosa-for-spirv-codegen.git" $RepoRoot
-    } else {
-        git clone "ssh://$Username@gitlab.arm.com/artificial-intelligence/neural-graphics/tosa-for-spirv-codegen.git" $RepoRoot
-    }
+    git clone --branch $RepoBranch $RepoUrl $RepoRoot
     AssertZeroExitCode "Cloning tosa-for-spirv-codegen repo failed"
 } else {
     Write-Host "Repo already exists at $RepoRoot"
@@ -43,11 +39,13 @@ if (-not (Test-Path (Join-Path $RepoRoot 'CMakeLists.txt'))) {
 }
 
 Write-Host "+++ Updating tosa-for-spirv-codegen"
-git -C $RepoRoot checkout main
-AssertZeroExitCode "git checkout main failed"
-git -C $RepoRoot pull --ff-only origin main
+git -C $RepoRoot remote set-url origin $RepoUrl
+AssertZeroExitCode "git remote set-url origin failed"
+git -C $RepoRoot fetch origin $RepoBranch
+AssertZeroExitCode "git fetch failed"
+git -C $RepoRoot checkout -B $RepoBranch "origin/$RepoBranch"
+AssertZeroExitCode "git checkout branch failed"
 git -C $RepoRoot --no-pager log -1
-AssertZeroExitCode "git pull failed"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $RepoRoot = Join-Path $ScriptDir "tosa-for-spirv-codegen"
@@ -76,7 +74,7 @@ if (-not (Test-Path $DownloadDepsScript)) {
 }
 
 Write-Host "+++ Downloading all dependency repositories"
-& $DownloadDepsScript -RepoRoot $RepoRoot -Username $Username
+& $DownloadDepsScript -RepoRoot $RepoRoot
 AssertZeroExitCode "Downloading dependencies failed"
 
 # Build dependencies
@@ -153,10 +151,7 @@ $CMakeArgs += @(
   "-DFLATBUFFERS_INCLUDE_DIR=$FbIncDir",
   "-Dflatbuffers_DIR=$FlatbuffersConfigDir",
   "-DFLATBUFFERS_PATH=$TosaSerLibDir\third_party\flatbuffers",
-  "-DVGF_ENCODER_BUILD_PATH=$VgfBuildDir\src",
-  "-DVGF_ENCODER_LIBRARY_PATH=$VgfLibDir\vgf.lib",
-  "-DVGF_DUMP_LIBRARY_PATH=$VgfLibDir\vgf_dump.lib",
-  "-DVGF_UTILS_LIBRARY_PATH=$VgfLibDir\vgf_utils.lib"
+  "-DVGF_ENCODER_BUILD_PATH=$VgfBuildDir"
 )
 
 # Project and third-party include roots needed by the tests
@@ -197,7 +192,7 @@ Write-Host "Configure Cmake for Tfsc..."
 AssertZeroExitCode "CMake for tosa-for-spirv-codegen failed"
 
 Write-Host "Building Tfsc"
-& cmake --build . --config $BuildType --parallel --target tosa_for_spirv_codegen --target tosa_for_spirv_tests
+& cmake --build . --config $BuildType --parallel
 AssertZeroExitCode "Build of tosa-for-spirv-codegen failed"
 
 # Run unit tests

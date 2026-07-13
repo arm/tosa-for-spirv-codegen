@@ -10,6 +10,7 @@
 #include <argparse.hpp>
 
 #include <VgfWriter.hpp>
+#include <filesystem>
 #include <iostream>
 
 using namespace tosa;
@@ -19,6 +20,8 @@ namespace tfsc::generator
 
 int RunGenerator(const int argc, char** argv)
 {
+    namespace fs = std::filesystem;
+
     std::string tosaFile;
     std::string jsonFile;
     std::string schemaFile;
@@ -62,7 +65,7 @@ int RunGenerator(const int argc, char** argv)
             return EXIT_FAILURE;
         }
 
-        if (outputFile.find(".vgf") == std::string::npos)
+        if (fs::path(outputFile).extension() != ".vgf")
         {
             std::cerr << "Output file (.vgf) name must end in: .vgf" << std::endl;
             std::cerr << parser << std::endl;
@@ -108,20 +111,15 @@ int RunGenerator(const int argc, char** argv)
 
     auto parser = tfsc::parsers::TosaSerializationParser(mainBlock);
     auto module = parser.GenerateSPIRVModule("main");
+    auto constants = parser.GetExternalConstants();
 
-    const auto splitPosition = outputFile.find_last_of('/');
-    std::string path = ".";
-    if (splitPosition != std::string::npos)
-    {
-        path = outputFile.substr(0, splitPosition);
-        outputFile = outputFile.substr(splitPosition + 1);
-    }
-
-    const auto vgfPosition = outputFile.find_last_of(".vgf");
-    const std::string modelName = outputFile.substr(0, vgfPosition - 3);
+    const fs::path outputPath(outputFile);
+    const std::string path = outputPath.has_parent_path() ? outputPath.parent_path().string() : ".";
+    outputFile = outputPath.filename().string();
+    const std::string modelName = outputPath.stem().string();
 
     tfsc::vgfwriter::WriteVGF(module,
-                              tfsc::parsers::ConvertConstantDataToVoid(parser.GetExternalConstants()),
+                              tfsc::parsers::ConvertConstantDataToVoid(constants),
                               modelName,
                               path,
                               outputFile);

@@ -1,11 +1,10 @@
 #
-# Copyright © 2025 Arm Ltd and Contributors. All rights reserved.
+# Copyright © 2025-2026 Arm Ltd and Contributors. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
 
 param(
-  [Parameter(Mandatory)][string]$ExternalDir,
-  [Parameter(Mandatory)][string]$Username
+  [Parameter(Mandatory)][string]$ExternalDir
 )
 
 $TosaToolsDir = Join-Path $ExternalDir "tosa-tools"

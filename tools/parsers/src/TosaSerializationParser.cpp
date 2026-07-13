@@ -12,6 +12,22 @@ namespace tfsc::parsers
 using namespace ::tosa;
 using namespace tfsc::tosa;
 
+namespace
+{
+
+template <typename AttributeType>
+const AttributeType& GetTypedAttribute(const TosaSerializationOperator* op)
+{
+    const auto* attribute = static_cast<const AttributeType*>(op->GetAttribute());
+    if (!attribute)
+    {
+        throw std::runtime_error("TosaSerializationParser: operator attribute was null.");
+    }
+    return *attribute;
+}
+
+} // namespace
+
 TosaSerializationParser::TosaSerializationParser(TosaSerializationHandler* handler, const std::string& blockName)
 {
     if (!handler)
@@ -476,7 +492,7 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
                 return value;
             };
 
-            TosaClampAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaClampAttribute>(op);
 
             auto minVal = attribute.min_val();
             auto maxVal = attribute.max_val();
@@ -515,58 +531,58 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_ReduceAllAttribute:
         {
-            TosaReduceAllAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaReduceAllAttribute>(op);
             attributes.emplace_back(attribute.axis());
             break;
         }
         case Attribute_ReduceAnyAttribute:
         {
-            TosaReduceAnyAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaReduceAnyAttribute>(op);
             attributes.emplace_back(attribute.axis());
             break;
         }
         case Attribute_ReduceMaxAttribute:
         {
-            TosaReduceMaxAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaReduceMaxAttribute>(op);
             attributes.emplace_back(attribute.axis());
             attributes.emplace_back(static_cast<int32_t>(attribute.nan_mode()));
             break;
         }
         case Attribute_ReduceMinAttribute:
         {
-            TosaReduceMinAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaReduceMinAttribute>(op);
             attributes.emplace_back(attribute.axis());
             attributes.emplace_back(static_cast<int32_t>(attribute.nan_mode()));
             break;
         }
         case Attribute_ReduceProductAttribute:
         {
-            TosaReduceProductAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaReduceProductAttribute>(op);
             attributes.emplace_back(attribute.axis());
             break;
         }
         case Attribute_ReduceSumAttribute:
         {
-            TosaReduceSumAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaReduceSumAttribute>(op);
             attributes.emplace_back(attribute.axis());
             break;
         }
         case Attribute_ReverseAttribute:
         {
-            TosaReverseAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaReverseAttribute>(op);
             attributes.emplace_back(attribute.axis());
             break;
         }
         case Attribute_ArgMaxAttribute:
         {
-            TosaArgMaxAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaArgMaxAttribute>(op);
             attributes.emplace_back(attribute.axis());
             attributes.emplace_back(static_cast<int32_t>(attribute.nan_mode()));
             break;
         }
         case Attribute_AvgPool2dAttribute:
         {
-            TosaAvgPool2dAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaAvgPool2dAttribute>(op);
             attributes.emplace_back(attribute.kernel());
             attributes.emplace_back(attribute.stride());
             attributes.emplace_back(attribute.pad());
@@ -575,7 +591,7 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_MaxPool2dAttribute:
         {
-            TosaMaxPool2dAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaMaxPool2dAttribute>(op);
             attributes.emplace_back(attribute.kernel());
             attributes.emplace_back(attribute.stride());
             attributes.emplace_back(attribute.pad());
@@ -584,38 +600,38 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_MinimumAttribute:
         {
-            TosaMinimumAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaMinimumAttribute>(op);
             attributes.emplace_back(static_cast<int32_t>(attribute.nan_mode()));
             break;
         }
         case Attribute_MaximumAttribute:
         {
-            TosaMaximumAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaMaximumAttribute>(op);
             attributes.emplace_back(static_cast<int32_t>(attribute.nan_mode()));
             break;
         }
         case Attribute_ConcatAttribute:
         {
-            TosaConcatAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaConcatAttribute>(op);
             attributes.emplace_back(attribute.axis());
             break;
         }
         case Attribute_FFT2dAttribute:
         {
-            TosaFFT2dAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaFFT2dAttribute>(op);
             attributes.emplace_back(attribute.inverse());
             attributes.emplace_back(attribute.local_bound());
             break;
         }
         case Attribute_RFFT2dAttribute:
         {
-            TosaRFFT2dAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaRFFT2dAttribute>(op);
             attributes.emplace_back(attribute.local_bound());
             break;
         }
         case Attribute_Conv2dAttribute:
         {
-            TosaConv2dAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaConv2dAttribute>(op);
             attributes.emplace_back(attribute.pad());
             attributes.emplace_back(attribute.stride());
             attributes.emplace_back(attribute.dilation());
@@ -625,7 +641,7 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_Conv3dAttribute:
         {
-            TosaConv3dAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaConv3dAttribute>(op);
             attributes.emplace_back(attribute.pad());
             attributes.emplace_back(attribute.stride());
             attributes.emplace_back(attribute.dilation());
@@ -635,7 +651,7 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_TransposeConv2dAttribute:
         {
-            TosaTransposeConv2dAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaTransposeConv2dAttribute>(op);
             attributes.emplace_back(attribute.out_pad());
             attributes.emplace_back(attribute.stride());
             attributes.emplace_back(DTypeToInt(attribute.acc_type()));
@@ -644,7 +660,7 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_DepthwiseConv2dAttribute:
         {
-            TosaDepthwiseConv2dAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaDepthwiseConv2dAttribute>(op);
             attributes.emplace_back(attribute.pad());
             attributes.emplace_back(attribute.stride());
             attributes.emplace_back(attribute.dilation());
@@ -655,13 +671,13 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_ArithmeticRightShiftAttribute:
         {
-            TosaArithmeticRightShiftAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaArithmeticRightShiftAttribute>(op);
             attributes.emplace_back(attribute.round());
             break;
         }
         case Attribute_RescaleAttribute:
         {
-            TosaRescaleAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaRescaleAttribute>(op);
 
             attributes.emplace_back(attribute.scale32());
             attributes.emplace_back(static_cast<int32_t>(attribute.rounding_mode()));
@@ -672,13 +688,13 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
         }
         case Attribute_ResizeAttribute:
         {
-            TosaResizeAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaResizeAttribute>(op);
             attributes.emplace_back(static_cast<int32_t>(attribute.mode()));
             break;
         }
         case Attribute_TransposeAttribute:
         {
-            TosaTransposeAttribute attribute(op->GetAttribute());
+            const auto& attribute = GetTypedAttribute<TosaTransposeAttribute>(op);
             attributes.emplace_back(attribute.perms());
             break;
         }

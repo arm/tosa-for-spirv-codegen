@@ -29,14 +29,19 @@ target_include_directories(vgfWriter PRIVATE ${SPIRV_HEADERS_SOURCE_PATH}/includ
 target_include_directories(vgfWriter PRIVATE ${SPIRV_HEADERS_SOURCE_PATH})
 
 # Link generator and libvgf.a to enable use of the VGF encoder class.
-set(VGF_ENCODER_LIBRARY libvgf.a)
+set(VGF_ENCODER_LIBRARY_NAMES vgf libvgf.a)
 set(VGF_ENCODER_BUILD_PATH "${VGF_ENCODER_PATH}/build/src")
 
 message(STATUS "VGF_ENCODER_BUILD_PATH: ${VGF_ENCODER_BUILD_PATH}")
 
 find_library(VGF_ENCODER_LIBRARY_PATH
-             NAMES ${VGF_ENCODER_LIBRARY}
-             HINTS ${VGF_ENCODER_BUILD_PATH}
+             NAMES ${VGF_ENCODER_LIBRARY_NAMES}
+             HINTS
+             ${VGF_ENCODER_BUILD_PATH}
+             ${VGF_ENCODER_BUILD_PATH}/Release
+             ${VGF_ENCODER_BUILD_PATH}/RelWithDebInfo
+             ${VGF_ENCODER_BUILD_PATH}/Debug
+             ${VGF_ENCODER_BUILD_PATH}/MinSizeRel
              NO_DEFAULT_PATH
              NO_CMAKE_FIND_ROOT_PATH)
 

@@ -29,17 +29,31 @@ foreach(header IN LISTS public_headers)
     file(RELATIVE_PATH include_path "${TFSC_SOURCE_DIR}/include" "${header}")
     string(MAKE_C_IDENTIFIER "${include_path}" header_id)
     set(source_path "${header_check_dir}/${header_id}.cpp")
-    set(object_path "${header_check_dir}/${header_id}.o")
+    if(CMAKE_HOST_WIN32)
+        set(object_path "${header_check_dir}/${header_id}.obj")
+        set(header_check_command
+            "${TFSC_CXX_COMPILER}"
+            /std:c++17
+            "/I${TFSC_SOURCE_DIR}/include"
+            "/I${TFSC_SPIRV_HEADERS_SOURCE_PATH}"
+            /TP
+            /c "${source_path}"
+            "/Fo${object_path}")
+    else()
+        set(object_path "${header_check_dir}/${header_id}.o")
+        set(header_check_command
+            "${TFSC_CXX_COMPILER}"
+            -std=c++17
+            "-I${TFSC_SOURCE_DIR}/include"
+            "-I${TFSC_SPIRV_HEADERS_SOURCE_PATH}"
+            -x c++
+            -c "${source_path}"
+            -o "${object_path}")
+    endif()
 
     file(WRITE "${source_path}" "#include <${include_path}>\nint main() { return 0; }\n")
     execute_process(
-        COMMAND "${TFSC_CXX_COMPILER}"
-                -std=c++17
-                "-I${TFSC_SOURCE_DIR}/include"
-                "-I${TFSC_SPIRV_HEADERS_SOURCE_PATH}"
-                -x c++
-                -c "${source_path}"
-                -o "${object_path}"
+        COMMAND ${header_check_command}
         RESULT_VARIABLE header_result
         OUTPUT_VARIABLE header_output
         ERROR_VARIABLE header_error)
@@ -116,8 +130,13 @@ if(NOT configure_result EQUAL 0)
         "${configure_output}\n${configure_error}")
 endif()
 
+set(consumer_build_command "${CMAKE_COMMAND}" --build "${consumer_binary_dir}")
+if(DEFINED TFSC_BUILD_CONFIG AND NOT TFSC_BUILD_CONFIG STREQUAL "")
+    list(APPEND consumer_build_command --config "${TFSC_BUILD_CONFIG}")
+endif()
+
 execute_process(
-    COMMAND "${CMAKE_COMMAND}" --build "${consumer_binary_dir}"
+    COMMAND ${consumer_build_command}
     RESULT_VARIABLE build_result
     OUTPUT_VARIABLE build_output
     ERROR_VARIABLE build_error)

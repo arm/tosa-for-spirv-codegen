@@ -21,8 +21,9 @@ using ConstantData = std::variant<std::vector<uint8_t>,
 
 using PointerPair = std::pair<const void*, std::size_t>;
 
-// Converts a vector of ConstantData to a vector of void* pointers
-[[maybe_unused]] static std::vector<PointerPair> ConvertConstantDataToVoid(std::vector<ConstantData> constants)
+// Converts graph-constant payloads to raw pointer/size pairs.
+// The caller must keep `constants` alive until the consumer has finished reading the returned pointers.
+[[maybe_unused]] static std::vector<PointerPair> ConvertConstantDataToVoid(const std::vector<ConstantData>& constants)
 {
     std::vector<PointerPair> voidPointers;
     voidPointers.reserve(constants.size());

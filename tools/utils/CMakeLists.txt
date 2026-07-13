@@ -77,34 +77,38 @@ target_link_libraries(utils PUBLIC
                       ${SPV_TOOLS_TGT})
 
 # Find TOSA Serialization Library
-set(TOSA_SERIALIZATION_LIBRARY libtosa_serialization_lib.a)
+set(TOSA_SERIALIZATION_LIBRARY_NAMES tosa_serialization_lib libtosa_serialization_lib.a)
 set(TOSA_SERIALIZATION_PATH "${SERIALIZATION_LIB_BUILD_PATH}")
 
 find_library(TOSA_SERIALIZATION_LIBRARY_PATH
-             NAMES ${TOSA_SERIALIZATION_LIBRARY}
+             NAMES ${TOSA_SERIALIZATION_LIBRARY_NAMES}
              HINTS ${TOSA_SERIALIZATION_PATH}
              NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
 
 if(NOT TOSA_SERIALIZATION_LIBRARY_PATH)
-    message(WARNING "TOSA Serialization Library (${TOSA_SERIALIZATION_LIBRARY}) not found.")
+    message(WARNING "TOSA Serialization Library not found.")
 else()
     message(STATUS "TOSA Serialization Library located at: ${TOSA_SERIALIZATION_LIBRARY_PATH}")
     target_link_libraries(utils PUBLIC ${TOSA_SERIALIZATION_LIBRARY_PATH})
 endif()
 
 
-set(FLATBUFFERS_LIBRARY libflatbuffers.a)
+set(FLATBUFFERS_LIBRARY_NAMES flatbuffers libflatbuffers.a)
 set(FLATBUFFERS_PATH "${SERIALIZATION_LIB_BUILD_PATH}/third_party/flatbuffers")
 
 find_library(FLATBUFFERS_LIBRARY_PATH
-        NAMES ${FLATBUFFERS_LIBRARY}
+        NAMES ${FLATBUFFERS_LIBRARY_NAMES}
         HINTS ${SERIALIZATION_LIB_BUILD_PATH}/third_party/flatbuffers/
         NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
 
 if(NOT FLATBUFFERS_LIBRARY_PATH)
-    message(WARNING "Flatbuffers library (${FLATBUFFERS_LIBRARY}) not found.")
+    message(WARNING "Flatbuffers library not found.")
 else()
     message(STATUS "Flatbuffers library located at: ${FLATBUFFERS_LIBRARY_PATH}")
-    target_link_libraries(utils PUBLIC
-            -Wl,--whole-archive ${FLATBUFFERS_LIBRARY_PATH} -Wl,--no-whole-archive)
+    if(MSVC)
+        target_link_libraries(utils PUBLIC ${FLATBUFFERS_LIBRARY_PATH})
+    else()
+        target_link_libraries(utils PUBLIC
+                -Wl,--whole-archive ${FLATBUFFERS_LIBRARY_PATH} -Wl,--no-whole-archive)
+    endif()
 endif()

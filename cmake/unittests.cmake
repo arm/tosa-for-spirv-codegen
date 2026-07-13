@@ -136,20 +136,41 @@ if (BUILD_TOSA_FOR_SPIRV_CODEGEN_GENERATOR)
     ${VGF_ENCODER_PATH}/include
     ${NLOHMANN_PATH}/single_include
     ${VGF_ENCODER_PATH}/vgf_dump/include)
-  set(VGF_DUMP_LIBRARY libstatic_vgf_dump.a)
+  set(VGF_DUMP_LIBRARY_NAMES static_vgf_dump libstatic_vgf_dump.a)
+  set(VGF_UTILS_LIBRARY_NAMES vgf-utils vgf_utils libvgf-utils.a)
+  set(VGF_ENCODER_LIBRARY_NAMES vgf libvgf.a)
   set(VGF_ENCODER_BUILD_PATH "${VGF_ENCODER_PATH}/build")
 
   find_library(VGF_DUMP_LIBRARY_PATH
-               NAMES ${VGF_DUMP_LIBRARY}
+               NAMES ${VGF_DUMP_LIBRARY_NAMES}
                HINTS
                   ${VGF_ENCODER_BUILD_PATH}/vgf_dump
+                  ${VGF_ENCODER_BUILD_PATH}/vgf_dump/Release
+                  ${VGF_ENCODER_BUILD_PATH}/vgf_dump/RelWithDebInfo
+                  ${VGF_ENCODER_BUILD_PATH}/vgf_dump/Debug
+                  ${VGF_ENCODER_BUILD_PATH}/vgf_dump/MinSizeRel
                   ${VGF_ENCODER_BUILD_PATH}
                NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
 
   find_library(VGF_UTILS_LIBRARY_PATH
-          NAMES vgf-utils libvgf-utils.a
+          NAMES ${VGF_UTILS_LIBRARY_NAMES}
           HINTS
           ${VGF_ENCODER_BUILD_PATH}/utils
+          ${VGF_ENCODER_BUILD_PATH}/utils/Release
+          ${VGF_ENCODER_BUILD_PATH}/utils/RelWithDebInfo
+          ${VGF_ENCODER_BUILD_PATH}/utils/Debug
+          ${VGF_ENCODER_BUILD_PATH}/utils/MinSizeRel
+          ${VGF_ENCODER_BUILD_PATH}
+          NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+
+  find_library(VGF_ENCODER_LIBRARY_PATH
+          NAMES ${VGF_ENCODER_LIBRARY_NAMES}
+          HINTS
+          ${VGF_ENCODER_BUILD_PATH}/src
+          ${VGF_ENCODER_BUILD_PATH}/src/Release
+          ${VGF_ENCODER_BUILD_PATH}/src/RelWithDebInfo
+          ${VGF_ENCODER_BUILD_PATH}/src/Debug
+          ${VGF_ENCODER_BUILD_PATH}/src/MinSizeRel
           ${VGF_ENCODER_BUILD_PATH}
           NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
 
@@ -167,6 +188,12 @@ if (BUILD_TOSA_FOR_SPIRV_CODEGEN_GENERATOR)
             ${VGF_UTILS_LIBRARY_PATH})
   else()
     message(WARNING "VGF utils library not found")
+  endif()
+
+  if (VGF_ENCODER_LIBRARY_PATH)
+    message(STATUS "VGF library located at: ${VGF_ENCODER_LIBRARY_PATH}")
+  else()
+    message(WARNING "VGF library not found")
   endif()
 
   target_link_libraries(tosa_for_spirv_tests PRIVATE

@@ -405,7 +405,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteVgfFile)
     auto constants = parser.GetExternalConstants();
 
     tfsc::vgfwriter::WriteVGF(module,
-                              tfsc::parsers::ConvertConstantDataToVoid(std::move(constants)),
+                              tfsc::parsers::ConvertConstantDataToVoid(constants),
                               modelName,
                               vgfDir,
                               vgfName);
@@ -559,7 +559,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFiles)
     auto constants = parser.GetExternalConstants();
 
     tfsc::vgfwriter::WriteVGF(module,
-                              tfsc::parsers::ConvertConstantDataToVoid(std::move(constants)),
+                              tfsc::parsers::ConvertConstantDataToVoid(constants),
                               modelName,
                               ".",
                               vgfName);
@@ -760,7 +760,7 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteNpyFilesRescale)
     auto constants = parser.GetExternalConstants();
 
     tfsc::vgfwriter::WriteVGF(module,
-                              tfsc::parsers::ConvertConstantDataToVoid(std::move(constants)),
+                              tfsc::parsers::ConvertConstantDataToVoid(constants),
                               modelName,
                               ".",
                               vgfName);
