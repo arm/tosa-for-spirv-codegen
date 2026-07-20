@@ -77,7 +77,7 @@ static bool TryReadMatrixColumnCount(const Instruction& typeInst, int64_t& outCo
 // We treat the "constituent count" as the PRODUCT of the dimensions (total elements).
 static bool TryReadTensorArityFromOpTypeTensorARM(const Instruction& typeInst, int64_t& outCount)
 {
-    if (typeInst.m_Operands.size() < 3)
+    if (typeInst.m_Operands.size() < 4)
         return false;
 
     const Instruction* rankConst = AsInstrPtr(typeInst.m_Operands[2]);

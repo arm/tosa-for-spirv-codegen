@@ -4,6 +4,7 @@
 //
 
 #include <TosaRegen.hpp>
+#include <StringUtils.hpp>
 
 namespace tosaregen
 {
@@ -80,6 +81,31 @@ bool HasTosaSerializationShape(const std::vector<std::unique_ptr<TosaSerializati
     }
     return false;
 }
+
+void RequireAttributeCount(const tfsc::tosa::OperatorEnum op,
+                           const std::vector<tfsc::tosa::Attribute>& attributes,
+                           const size_t expected)
+{
+    if (attributes.size() < expected)
+    {
+        throw std::runtime_error("Malformed " + tfsc::tosa::GetOperatorName(op) + " attributes: expected at least " +
+                                 std::to_string(expected) + " attributes, got " + std::to_string(attributes.size()));
+    }
+}
+
+const std::vector<uint32_t>& RequireScalarAttributeData(const tfsc::tosa::OperatorEnum op,
+                                                        const std::vector<tfsc::tosa::Attribute>& attributes,
+                                                        const size_t idx)
+{
+    RequireAttributeCount(op, attributes, idx + 1U);
+    const auto& data = attributes[idx].GetData();
+    if (data.empty())
+    {
+        throw std::runtime_error("Malformed " + tfsc::tosa::GetOperatorName(op) + " attributes: attribute " +
+                                 std::to_string(idx) + " expected at least 1 value, got 0");
+    }
+    return data;
+}
 } // namespace
 
 DType GetTosaSerializationType(tfsc::tosa::DataType type)
@@ -126,78 +152,87 @@ std::unique_ptr<TosaAttributeBase> GetTosaAttribute(tfsc::tosa::OperatorEnum op,
             // GET TOSA ATTRIBUTE CODE GENERATION BEGIN
         case tfsc::tosa::OperatorEnum::ArgMax:
         {
-            int32_t axis = static_cast<int32_t>(attributes[0].GetData()[0]);
-            NanPropagationMode nan_mode = static_cast<NanPropagationMode>(attributes[1].GetData()[0]);
+            const auto& axisData = RequireScalarAttributeData(op, attributes, 0);
+            const auto& nanModeData = RequireScalarAttributeData(op, attributes, 1);
+            int32_t axis = static_cast<int32_t>(axisData[0]);
+            NanPropagationMode nan_mode = static_cast<NanPropagationMode>(nanModeData[0]);
             return std::make_unique<TosaArgMaxAttribute>(axis, nan_mode);
         }
         case tfsc::tosa::OperatorEnum::AvgPool2d:
         {
+            RequireAttributeCount(op, attributes, 4);
             std::vector<int32_t> kernel = {attributes[0].GetData().begin(), attributes[0].GetData().end()};
             std::vector<int32_t> stride = {attributes[1].GetData().begin(), attributes[1].GetData().end()};
             std::vector<int32_t> pad = {attributes[2].GetData().begin(), attributes[2].GetData().end()};
-            DType acc_type = GetTosaAccType(attributes[3].GetData()[0]);
+            DType acc_type = GetTosaAccType(RequireScalarAttributeData(op, attributes, 3)[0]);
             return std::make_unique<TosaAvgPool2dAttribute>(kernel, stride, pad, acc_type);
         }
         case tfsc::tosa::OperatorEnum::Conv2d:
         {
+            RequireAttributeCount(op, attributes, 5);
             std::vector<int32_t> pad = {attributes[0].GetData().begin(), attributes[0].GetData().end()};
             std::vector<int32_t> stride = {attributes[1].GetData().begin(), attributes[1].GetData().end()};
             std::vector<int32_t> dilation = {attributes[2].GetData().begin(), attributes[2].GetData().end()};
-            bool local_bound = static_cast<bool>(attributes[4].GetData()[0]);
-            DType acc_type = GetTosaAccType(attributes[3].GetData()[0]);
+            bool local_bound = static_cast<bool>(RequireScalarAttributeData(op, attributes, 4)[0]);
+            DType acc_type = GetTosaAccType(RequireScalarAttributeData(op, attributes, 3)[0]);
             return std::make_unique<TosaConv2dAttribute>(pad, stride, dilation, local_bound, acc_type);
         }
         case tfsc::tosa::OperatorEnum::Conv3d:
         {
+            RequireAttributeCount(op, attributes, 5);
             std::vector<int32_t> pad = {attributes[0].GetData().begin(), attributes[0].GetData().end()};
             std::vector<int32_t> stride = {attributes[1].GetData().begin(), attributes[1].GetData().end()};
             std::vector<int32_t> dilation = {attributes[2].GetData().begin(), attributes[2].GetData().end()};
-            bool local_bound = static_cast<bool>(attributes[4].GetData()[0]);
-            DType acc_type = GetTosaAccType(attributes[3].GetData()[0]);
+            bool local_bound = static_cast<bool>(RequireScalarAttributeData(op, attributes, 4)[0]);
+            DType acc_type = GetTosaAccType(RequireScalarAttributeData(op, attributes, 3)[0]);
             return std::make_unique<TosaConv3dAttribute>(pad, stride, dilation, local_bound, acc_type);
         }
         case tfsc::tosa::OperatorEnum::DepthwiseConv2d:
         {
+            RequireAttributeCount(op, attributes, 5);
             std::vector<int32_t> pad = {attributes[0].GetData().begin(), attributes[0].GetData().end()};
             std::vector<int32_t> stride = {attributes[1].GetData().begin(), attributes[1].GetData().end()};
             std::vector<int32_t> dilation = {attributes[2].GetData().begin(), attributes[2].GetData().end()};
-            bool local_bound = static_cast<bool>(attributes[4].GetData()[0]);
-            DType acc_type = GetTosaAccType(attributes[3].GetData()[0]);
+            bool local_bound = static_cast<bool>(RequireScalarAttributeData(op, attributes, 4)[0]);
+            DType acc_type = GetTosaAccType(RequireScalarAttributeData(op, attributes, 3)[0]);
             return std::make_unique<TosaDepthwiseConv2dAttribute>(pad, stride, dilation, local_bound, acc_type);
         }
         case tfsc::tosa::OperatorEnum::Fft2d:
         {
-            bool inverse = static_cast<bool>(attributes[0].GetData()[0]);
-            bool local_bound = static_cast<bool>(attributes[1].GetData()[0]);
+            bool inverse = static_cast<bool>(RequireScalarAttributeData(op, attributes, 0)[0]);
+            bool local_bound = static_cast<bool>(RequireScalarAttributeData(op, attributes, 1)[0]);
             return std::make_unique<TosaFFT2dAttribute>(inverse, local_bound);
         }
         case tfsc::tosa::OperatorEnum::Matmul: return std::make_unique<::tosa::TosaMatMulAttribute>();
         case tfsc::tosa::OperatorEnum::MaxPool2d:
         {
+            RequireAttributeCount(op, attributes, 4);
             std::vector<int32_t> kernel = {attributes[0].GetData().begin(), attributes[0].GetData().end()};
             std::vector<int32_t> stride = {attributes[1].GetData().begin(), attributes[1].GetData().end()};
             std::vector<int32_t> pad = {attributes[2].GetData().begin(), attributes[2].GetData().end()};
-            NanPropagationMode nan_mode = static_cast<NanPropagationMode>(attributes[3].GetData()[0]);
+            NanPropagationMode nan_mode = static_cast<NanPropagationMode>(RequireScalarAttributeData(op, attributes, 3)[0]);
             return std::make_unique<TosaMaxPool2dAttribute>(kernel, stride, pad, nan_mode);
         }
         case tfsc::tosa::OperatorEnum::Rfft2d:
         {
-            bool local_bound = static_cast<bool>(attributes[0].GetData()[0]);
+            bool local_bound = static_cast<bool>(RequireScalarAttributeData(op, attributes, 0)[0]);
             return std::make_unique<TosaRFFT2dAttribute>(local_bound);
         }
         case tfsc::tosa::OperatorEnum::TransposeConv2d:
         {
+            RequireAttributeCount(op, attributes, 4);
             std::vector<int32_t> out_pad = {attributes[0].GetData().begin(), attributes[0].GetData().end()};
             std::vector<int32_t> stride = {attributes[1].GetData().begin(), attributes[1].GetData().end()};
-            bool local_bound = static_cast<bool>(attributes[3].GetData()[0]);
-            DType acc_type = GetTosaAccType(attributes[2].GetData()[0]);
+            bool local_bound = static_cast<bool>(RequireScalarAttributeData(op, attributes, 3)[0]);
+            DType acc_type = GetTosaAccType(RequireScalarAttributeData(op, attributes, 2)[0]);
             return std::make_unique<TosaTransposeConv2dAttribute>(out_pad, stride, local_bound, acc_type);
         }
         case tfsc::tosa::OperatorEnum::Clamp:
         {
+            RequireAttributeCount(op, attributes, 3);
             std::vector<uint8_t> min_val = PackClampScalarAttribute(attributes[0]);
             std::vector<uint8_t> max_val = PackClampScalarAttribute(attributes[1]);
-            NanPropagationMode nan_mode = static_cast<NanPropagationMode>(attributes[2].GetData()[0]);
+            NanPropagationMode nan_mode = static_cast<NanPropagationMode>(RequireScalarAttributeData(op, attributes, 2)[0]);
             return std::make_unique<TosaClampAttribute>(min_val, max_val, nan_mode);
         }
         case tfsc::tosa::OperatorEnum::Erf: return std::make_unique<::tosa::TosaErfAttribute>();
@@ -206,7 +241,7 @@ std::unique_ptr<TosaAttributeBase> GetTosaAttribute(tfsc::tosa::OperatorEnum op,
         case tfsc::tosa::OperatorEnum::Add: return std::make_unique<::tosa::TosaAddAttribute>();
         case tfsc::tosa::OperatorEnum::ArithmeticRightShift:
         {
-            bool round = static_cast<bool>(attributes[0].GetData()[0]);
+            bool round = static_cast<bool>(RequireScalarAttributeData(op, attributes, 0)[0]);
             return std::make_unique<TosaArithmeticRightShiftAttribute>(round);
         }
         case tfsc::tosa::OperatorEnum::BitwiseAnd: return std::make_unique<::tosa::TosaBitwiseAndAttribute>();
@@ -222,12 +257,12 @@ std::unique_ptr<TosaAttributeBase> GetTosaAttribute(tfsc::tosa::OperatorEnum op,
         case tfsc::tosa::OperatorEnum::LogicalXor: return std::make_unique<::tosa::TosaLogicalXorAttribute>();
         case tfsc::tosa::OperatorEnum::Maximum:
         {
-            NanPropagationMode nan_mode = static_cast<NanPropagationMode>(attributes[0].GetData()[0]);
+            NanPropagationMode nan_mode = static_cast<NanPropagationMode>(RequireScalarAttributeData(op, attributes, 0)[0]);
             return std::make_unique<TosaMaximumAttribute>(nan_mode);
         }
         case tfsc::tosa::OperatorEnum::Minimum:
         {
-            NanPropagationMode nan_mode = static_cast<NanPropagationMode>(attributes[0].GetData()[0]);
+            NanPropagationMode nan_mode = static_cast<NanPropagationMode>(RequireScalarAttributeData(op, attributes, 0)[0]);
             return std::make_unique<TosaMinimumAttribute>(nan_mode);
         }
         case tfsc::tosa::OperatorEnum::Mul: return std::make_unique<::tosa::TosaMulAttribute>();
@@ -253,52 +288,53 @@ std::unique_ptr<TosaAttributeBase> GetTosaAttribute(tfsc::tosa::OperatorEnum op,
         case tfsc::tosa::OperatorEnum::GreaterEqual: return std::make_unique<::tosa::TosaGreaterEqualAttribute>();
         case tfsc::tosa::OperatorEnum::ReduceAll:
         {
-            int32_t axis = static_cast<int32_t>(attributes[0].GetData()[0]);
+            int32_t axis = static_cast<int32_t>(RequireScalarAttributeData(op, attributes, 0)[0]);
             return std::make_unique<TosaReduceAllAttribute>(axis);
         }
         case tfsc::tosa::OperatorEnum::ReduceAny:
         {
-            int32_t axis = static_cast<int32_t>(attributes[0].GetData()[0]);
+            int32_t axis = static_cast<int32_t>(RequireScalarAttributeData(op, attributes, 0)[0]);
             return std::make_unique<TosaReduceAnyAttribute>(axis);
         }
         case tfsc::tosa::OperatorEnum::ReduceMax:
         {
-            int32_t axis = static_cast<int32_t>(attributes[0].GetData()[0]);
-            NanPropagationMode nan_mode = static_cast<NanPropagationMode>(attributes[1].GetData()[0]);
+            int32_t axis = static_cast<int32_t>(RequireScalarAttributeData(op, attributes, 0)[0]);
+            NanPropagationMode nan_mode = static_cast<NanPropagationMode>(RequireScalarAttributeData(op, attributes, 1)[0]);
             return std::make_unique<TosaReduceMaxAttribute>(axis, nan_mode);
         }
         case tfsc::tosa::OperatorEnum::ReduceMin:
         {
-            int32_t axis = static_cast<int32_t>(attributes[0].GetData()[0]);
-            NanPropagationMode nan_mode = static_cast<NanPropagationMode>(attributes[1].GetData()[0]);
+            int32_t axis = static_cast<int32_t>(RequireScalarAttributeData(op, attributes, 0)[0]);
+            NanPropagationMode nan_mode = static_cast<NanPropagationMode>(RequireScalarAttributeData(op, attributes, 1)[0]);
             return std::make_unique<TosaReduceMinAttribute>(axis, nan_mode);
         }
         case tfsc::tosa::OperatorEnum::ReduceProduct:
         {
-            int32_t axis = static_cast<int32_t>(attributes[0].GetData()[0]);
+            int32_t axis = static_cast<int32_t>(RequireScalarAttributeData(op, attributes, 0)[0]);
             return std::make_unique<TosaReduceProductAttribute>(axis);
         }
         case tfsc::tosa::OperatorEnum::ReduceSum:
         {
-            int32_t axis = static_cast<int32_t>(attributes[0].GetData()[0]);
+            int32_t axis = static_cast<int32_t>(RequireScalarAttributeData(op, attributes, 0)[0]);
             return std::make_unique<TosaReduceSumAttribute>(axis);
         }
         case tfsc::tosa::OperatorEnum::Concat:
         {
-            int32_t axis = static_cast<int32_t>(attributes[0].GetData()[0]);
+            int32_t axis = static_cast<int32_t>(RequireScalarAttributeData(op, attributes, 0)[0]);
             return std::make_unique<TosaConcatAttribute>(axis);
         }
         case tfsc::tosa::OperatorEnum::Pad: return std::make_unique<::tosa::TosaPadAttribute>();
         case tfsc::tosa::OperatorEnum::Reshape: return std::make_unique<::tosa::TosaReshapeAttribute>();
         case tfsc::tosa::OperatorEnum::Reverse:
         {
-            int32_t axis = static_cast<int32_t>(attributes[0].GetData()[0]);
+            int32_t axis = static_cast<int32_t>(RequireScalarAttributeData(op, attributes, 0)[0]);
             return std::make_unique<TosaReverseAttribute>(axis);
         }
         case tfsc::tosa::OperatorEnum::Slice: return std::make_unique<::tosa::TosaSliceAttribute>();
         case tfsc::tosa::OperatorEnum::Tile: return std::make_unique<::tosa::TosaTileAttribute>();
         case tfsc::tosa::OperatorEnum::Transpose:
         {
+            RequireAttributeCount(op, attributes, 1);
             std::vector<int32_t> perms = {attributes[0].GetData().begin(), attributes[0].GetData().end()};
             return std::make_unique<TosaTransposeAttribute>(perms);
         }
@@ -306,17 +342,17 @@ std::unique_ptr<TosaAttributeBase> GetTosaAttribute(tfsc::tosa::OperatorEnum op,
         case tfsc::tosa::OperatorEnum::Scatter: return std::make_unique<::tosa::TosaScatterAttribute>();
         case tfsc::tosa::OperatorEnum::Resize:
         {
-            ResizeMode mode = static_cast<ResizeMode>(attributes[0].GetData()[0]);
+            ResizeMode mode = static_cast<ResizeMode>(RequireScalarAttributeData(op, attributes, 0)[0]);
             return std::make_unique<TosaResizeAttribute>(mode);
         }
         case tfsc::tosa::OperatorEnum::Cast: return std::make_unique<::tosa::TosaCastAttribute>();
         case tfsc::tosa::OperatorEnum::Rescale:
         {
-            bool scale32 = static_cast<bool>(attributes[0].GetData()[0]);
-            RoundingMode rounding_mode = static_cast<RoundingMode>(attributes[1].GetData()[0]);
-            bool per_channel = static_cast<bool>(attributes[2].GetData()[0]);
-            bool input_unsigned = static_cast<bool>(attributes[3].GetData()[0]);
-            bool output_unsigned = static_cast<bool>(attributes[4].GetData()[0]);
+            bool scale32 = static_cast<bool>(RequireScalarAttributeData(op, attributes, 0)[0]);
+            RoundingMode rounding_mode = static_cast<RoundingMode>(RequireScalarAttributeData(op, attributes, 1)[0]);
+            bool per_channel = static_cast<bool>(RequireScalarAttributeData(op, attributes, 2)[0]);
+            bool input_unsigned = static_cast<bool>(RequireScalarAttributeData(op, attributes, 3)[0]);
+            bool output_unsigned = static_cast<bool>(RequireScalarAttributeData(op, attributes, 4)[0]);
             return std::make_unique<TosaRescaleAttribute>(scale32,
                                                           rounding_mode,
                                                           per_channel,

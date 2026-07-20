@@ -477,9 +477,9 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
                 {
                     throw std::runtime_error("Not enough bytes to convert to float16");
                 }
-                float value;
-                std::memcpy(&value, bytes.data(), sizeof(float));
-                return value;
+                uint16_t value;
+                std::memcpy(&value, bytes.data(), sizeof(uint16_t));
+                return static_cast<uint32_t>(value);
             };
 
             auto uint8ToInt16 = [](const std::vector<unsigned char>& bytes) {
@@ -490,6 +490,14 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
                 int16_t value;
                 std::memcpy(&value, bytes.data(), sizeof(int16_t));
                 return value;
+            };
+
+            auto uint8ToInt8 = [](const std::vector<unsigned char>& bytes) {
+                if (bytes.empty())
+                {
+                    throw std::runtime_error("Not enough bytes to convert to int8");
+                }
+                return static_cast<int8_t>(bytes[0]);
             };
 
             const auto& attribute = GetTypedAttribute<TosaClampAttribute>(op);
@@ -519,8 +527,8 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
                 }
                 case tosa::DataType::int8_t:
                 {
-                    attributes.emplace_back(static_cast<int8_t>(minVal[0]), dataType);
-                    attributes.emplace_back(static_cast<int8_t>(maxVal[0]), dataType);
+                    attributes.emplace_back(uint8ToInt8(minVal), dataType);
+                    attributes.emplace_back(uint8ToInt8(maxVal), dataType);
                     break;
                 }
                 default: throw std::runtime_error("Unsupported data type for CLAMP attributes.");

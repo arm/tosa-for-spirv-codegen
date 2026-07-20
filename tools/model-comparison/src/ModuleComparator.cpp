@@ -206,7 +206,7 @@ std::string CompareModules(const std::shared_ptr<Module>& lhs, const std::shared
 
     if (!res.str().empty())
     {
-        res << "\n";
+        return headerDiff.str() + res.str();
     }
 
     for (size_t i = 0; i < lhsAdjMatrix.m_AdjacencyMatrix.size(); ++i)

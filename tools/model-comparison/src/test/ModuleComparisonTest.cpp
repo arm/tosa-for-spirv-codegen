@@ -54,6 +54,30 @@ TEST(TESTUTILS, ModuleComparator)
     EXPECT_FALSE(diff1.empty());
 }
 
+TEST(TESTUTILS, ModuleComparatorReturnsAfterOperatorCountMismatch)
+{
+    auto lhsModule = CreateModule();
+    auto lhsGraph = Graph(lhsModule);
+    auto lhsInput = lhsGraph.AddInput(Tensor(DataType::int8_t, std::vector<unsigned int>{1, 1, 1, 1}), 0);
+    auto lhsOutput = lhsGraph.AddAbsOperator(lhsInput, Tensor(DataType::int8_t, std::vector<unsigned int>{1, 1, 1, 1}));
+    lhsGraph.AddOutput(lhsOutput, 0);
+    lhsGraph.FinalizeGraph();
+
+    auto rhsModule = CreateModule();
+    auto rhsGraph = Graph(rhsModule);
+    auto rhsInput = rhsGraph.AddInput(Tensor(DataType::int8_t, std::vector<unsigned int>{1, 1, 1, 1}), 0);
+    auto rhsAbs = rhsGraph.AddAbsOperator(rhsInput, Tensor(DataType::int8_t, std::vector<unsigned int>{1, 1, 1, 1}));
+    auto rhsOutput = rhsGraph.AddAbsOperator(rhsAbs, Tensor(DataType::int8_t, std::vector<unsigned int>{1, 1, 1, 1}));
+    rhsGraph.AddOutput(rhsOutput, 0);
+    rhsGraph.FinalizeGraph();
+
+    const auto rhsHasMoreOpsDiff = CompareModules(lhsModule, rhsModule);
+    const auto lhsHasMoreOpsDiff = CompareModules(rhsModule, lhsModule);
+
+    EXPECT_NE(rhsHasMoreOpsDiff.find("Module TOSA Operator size does not match:"), std::string::npos);
+    EXPECT_NE(lhsHasMoreOpsDiff.find("Module TOSA Operator size does not match:"), std::string::npos);
+}
+
 TEST(TESTUTILS, TestComparisonOfDisassembly)
 {
     const auto maxPool0 = LoadSPIRVDisassembly(spirvmodels::SimpleMaxpool2d);
