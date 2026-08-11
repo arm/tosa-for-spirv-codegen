@@ -121,6 +121,7 @@ DType GetTosaSerializationType(tfsc::tosa::DataType type)
         case tfsc::tosa::DataType::int32_t: return DType::DType_INT32;
         case tfsc::tosa::DataType::int48_t: return DType::DType_INT48;
         case tfsc::tosa::DataType::fp8e4m3_t: return DType::DType_FP8E4M3;
+        case tfsc::tosa::DataType::fp8e5m2_t: return DType::DType_FP8E5M2;
         case tfsc::tosa::DataType::float16_t: return DType::DType_FP16;
         case tfsc::tosa::DataType::float32_t: return DType::DType_FP32;
         case tfsc::tosa::DataType::bfloat16_t: return DType::DType_BF16;

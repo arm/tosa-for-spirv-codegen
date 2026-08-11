@@ -207,6 +207,10 @@ void CheckDataType(const spirv::Instruction* instr, tosa::DataType expectedDataT
                 return instruction->m_Opcode == spv::Op::OpTypeFloat && instruction->m_Operands.size() == 3 &&
                        instruction->m_Operands[1].m_LiteralWord == 8 &&
                        instruction->m_Operands[2].m_LiteralWord == spv::FPEncoding::FPEncodingFloat8E4M3EXT;
+            case tosa::DataType::fp8e5m2_t:
+                return instruction->m_Opcode == spv::Op::OpTypeFloat && instruction->m_Operands.size() == 3 &&
+                       instruction->m_Operands[1].m_LiteralWord == 8 &&
+                       instruction->m_Operands[2].m_LiteralWord == spv::FPEncoding::FPEncodingFloat8E5M2EXT;
             case tosa::DataType::float16_t:
                 return instruction->m_Opcode == spv::Op::OpTypeFloat && instruction->m_Operands[1].m_LiteralWord == 16;
             case tosa::DataType::float32_t:

@@ -172,19 +172,35 @@ TEST(TOSA_FOR_SPIRV_CODEGEN, FinalizeGraphAutoDetectsCapabilities)
     EXPECT_TRUE(HasExtension(*module, "SPV_KHR_bfloat16"));
 }
 
-TEST(TOSA_FOR_SPIRV_CODEGEN, FinalizeGraphAutoDetectsFP8E4M3CapabilityAndExtension)
+TEST(TOSA_FOR_SPIRV_CODEGEN, FinalizeGraphAutoDetectsFP8CapabilityAndExtension)
 {
-    const auto module = CreateModule();
-    ASSERT_TRUE(module);
+    struct FP8TypeCase
+    {
+        const char* graphName;
+        DataType dataType;
+        FPEncoding fpEncoding;
+    };
 
-    Graph graph(module, "FP8E4M3CapabilityGraph");
-    const auto input = graph.AddInput(Tensor(DataType::fp8e4m3_t, {1}), 0);
-    graph.AddOutput(input, 1);
-    graph.FinalizeGraph();
+    for (const auto& type : {FP8TypeCase{"FP8E4M3CapabilityGraph",
+                                          DataType::fp8e4m3_t,
+                                          FPEncoding::FPEncodingFloat8E4M3EXT},
+                             FP8TypeCase{"FP8E5M2CapabilityGraph",
+                                          DataType::fp8e5m2_t,
+                                          FPEncoding::FPEncodingFloat8E5M2EXT}})
+    {
+        SCOPED_TRACE(type.graphName);
+        const auto module = CreateModule();
+        ASSERT_TRUE(module);
 
-    EXPECT_TRUE(HasCapability(*module, Capability::CapabilityFloat8EXT));
-    EXPECT_TRUE(HasExtension(*module, "SPV_EXT_float8"));
-    EXPECT_TRUE(HasFloatType(*module, 8U, FPEncoding::FPEncodingFloat8E4M3EXT));
+        Graph graph(module, type.graphName);
+        const auto input = graph.AddInput(Tensor(type.dataType, {1}), 0);
+        graph.AddOutput(input, 1);
+        graph.FinalizeGraph();
+
+        EXPECT_TRUE(HasCapability(*module, Capability::CapabilityFloat8EXT));
+        EXPECT_TRUE(HasExtension(*module, "SPV_EXT_float8"));
+        EXPECT_TRUE(HasFloatType(*module, 8U, type.fpEncoding));
+    }
 }
 
 std::vector<int64_t> ExtractShapeFromTensor(const spirv::Instruction* tensorInstruction)
@@ -301,6 +317,7 @@ TEST(GraphTests, CreateDataType)
     auto float32 = CreateDataType(DataType::float32_t, *sharedModule);
     auto bfloat16 = CreateDataType(DataType::bfloat16_t, *sharedModule);
     auto fp8e4m3 = CreateDataType(DataType::fp8e4m3_t, *sharedModule);
+    auto fp8e5m2 = CreateDataType(DataType::fp8e5m2_t, *sharedModule);
     auto boolType = CreateDataType(DataType::bool_t, *sharedModule);
 
     CheckDataType(int4.m_InstructionPtr, DataType::int4_t);
@@ -310,6 +327,7 @@ TEST(GraphTests, CreateDataType)
     CheckDataType(float32.m_InstructionPtr, DataType::float32_t);
     CheckDataType(bfloat16.m_InstructionPtr, DataType::bfloat16_t);
     CheckDataType(fp8e4m3.m_InstructionPtr, DataType::fp8e4m3_t);
+    CheckDataType(fp8e5m2.m_InstructionPtr, DataType::fp8e5m2_t);
     CheckDataType(boolType.m_InstructionPtr, DataType::bool_t);
 }
 
@@ -326,17 +344,27 @@ TEST(GraphTests, BFloat16SpirvEncoding)
               static_cast<uint32_t>(FPEncoding::FPEncodingBFloat16KHR));
 }
 
-TEST(GraphTests, FP8E4M3SpirvEncoding)
+TEST(GraphTests, FP8SpirvEncoding)
 {
-    const auto sharedModule = CreateModule();
+    struct FP8TypeCase
+    {
+        DataType dataType;
+        FPEncoding fpEncoding;
+    };
 
-    const auto fp8e4m3 = CreateDataType(DataType::fp8e4m3_t, *sharedModule);
+    for (const auto& type : {FP8TypeCase{DataType::fp8e4m3_t, FPEncoding::FPEncodingFloat8E4M3EXT},
+                             FP8TypeCase{DataType::fp8e5m2_t, FPEncoding::FPEncodingFloat8E5M2EXT}})
+    {
+        const auto sharedModule = CreateModule();
 
-    ASSERT_EQ(fp8e4m3.m_InstructionPtr->GetOpCode(), Op::OpTypeFloat);
-    ASSERT_EQ(fp8e4m3.m_InstructionPtr->m_Operands.size(), 3);
-    EXPECT_EQ(fp8e4m3.m_InstructionPtr->m_Operands[1].m_LiteralWord, 8);
-    EXPECT_EQ(fp8e4m3.m_InstructionPtr->m_Operands[2].m_LiteralWord,
-              static_cast<uint32_t>(FPEncoding::FPEncodingFloat8E4M3EXT));
+        const auto fp8Type = CreateDataType(type.dataType, *sharedModule);
+
+        ASSERT_EQ(fp8Type.m_InstructionPtr->GetOpCode(), Op::OpTypeFloat);
+        ASSERT_EQ(fp8Type.m_InstructionPtr->m_Operands.size(), 3);
+        EXPECT_EQ(fp8Type.m_InstructionPtr->m_Operands[1].m_LiteralWord, 8);
+        EXPECT_EQ(fp8Type.m_InstructionPtr->m_Operands[2].m_LiteralWord,
+                  static_cast<uint32_t>(type.fpEncoding));
+    }
 }
 
 TEST(GraphTests, CreateConstant)

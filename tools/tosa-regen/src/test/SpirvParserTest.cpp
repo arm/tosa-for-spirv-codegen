@@ -84,6 +84,9 @@ TEST(Spirv2TosaTest, GetDataTypeFromInstructionTest)
     floatInstruction.m_Operands[2].m_LiteralWord =
         static_cast<uint32_t>(spv::FPEncoding::FPEncodingFloat8E4M3EXT);
     EXPECT_EQ(GetDataTypeFromInstruction(floatInstruction), tfsc::tosa::DataType::fp8e4m3_t);
+    floatInstruction.m_Operands[2].m_LiteralWord =
+        static_cast<uint32_t>(spv::FPEncoding::FPEncodingFloat8E5M2EXT);
+    EXPECT_EQ(GetDataTypeFromInstruction(floatInstruction), tfsc::tosa::DataType::fp8e5m2_t);
     floatInstruction.m_Operands[2].m_LiteralWord = 1u;
     EXPECT_THROW(GetDataTypeFromInstruction(floatInstruction), std::invalid_argument);
 
@@ -211,6 +214,23 @@ TEST(Spirv2TosaTest, GetAttributeFromInstructionTest)
     fp8e4m3ConstInstruction.m_Operands[2].m_LiteralWord = 0x00000000u;
     EXPECT_EQ(GetAttributeFromInstruction(fp8e4m3ConstInstruction),
               tfsc::tosa::Attribute({0x00u}, tfsc::tosa::DataType::fp8e4m3_t, {1}));
+
+    tfsc::spirv::Instruction fp8e5m2Instruction{
+        spv::Op::OpTypeFloat,
+        {tfsc::spirv::Operand{},
+         tfsc::spirv::Operand{8u},
+         tfsc::spirv::Operand{static_cast<uint32_t>(spv::FPEncoding::FPEncodingFloat8E5M2EXT)}}};
+    tfsc::spirv::Instruction fp8e5m2ConstInstruction{
+        spv::Op::OpConstant,
+        {tfsc::spirv::Operand{&fp8e5m2Instruction}, tfsc::spirv::Operand{}, tfsc::spirv::Operand{0x0000007Au}}};
+    EXPECT_EQ(GetAttributeFromInstruction(fp8e5m2ConstInstruction),
+              tfsc::tosa::Attribute({0x7Au}, tfsc::tosa::DataType::fp8e5m2_t, {1}));
+    fp8e5m2ConstInstruction.m_Operands[2].m_LiteralWord = 0x1234567Au;
+    EXPECT_EQ(GetAttributeFromInstruction(fp8e5m2ConstInstruction),
+              tfsc::tosa::Attribute({0x7Au}, tfsc::tosa::DataType::fp8e5m2_t, {1}));
+    fp8e5m2ConstInstruction.m_Operands[2].m_LiteralWord = 0x00000000u;
+    EXPECT_EQ(GetAttributeFromInstruction(fp8e5m2ConstInstruction),
+              tfsc::tosa::Attribute({0x00u}, tfsc::tosa::DataType::fp8e5m2_t, {1}));
 
     tfsc::spirv::Instruction arrayInstruction{
         spv::Op::OpTypeArray,

@@ -23,6 +23,13 @@ Instruction MakeIntType(uint32_t width)
 
 Instruction MakeFloatType(uint32_t width) { return {spv::Op::OpTypeFloat, {Operand{1u, RES_ID}, Operand{width}}}; }
 
+Instruction MakeFloatType(uint32_t width, spv::FPEncoding encoding)
+{
+    auto instruction = MakeFloatType(width);
+    instruction.m_Operands.emplace_back(static_cast<uint32_t>(encoding));
+    return instruction;
+}
+
 Instruction MakeBoolType() { return {spv::Op::OpTypeBool, {Operand{1u, RES_ID}}}; }
 
 Instruction MakeScalarConstant(const Instruction& typeInstruction, uint32_t resultId, uint32_t value)
@@ -77,6 +84,32 @@ TEST(ValidationUtilsTest, CheckDataTypeRejectsInvalidOperandsAndMismatchedTypes)
 
     EXPECT_THROW(CheckDataType(&malformedFloat, tosa::DataType::float32_t), std::invalid_argument);
     EXPECT_THROW(CheckDataType(&int16Type, tosa::DataType::float32_t), std::invalid_argument);
+}
+
+TEST(ValidationUtilsTest, CheckDataTypeRequiresFP8Encoding)
+{
+    struct FP8EncodingCase
+    {
+        tosa::DataType dataType;
+        spv::FPEncoding matchingEncoding;
+        spv::FPEncoding mismatchedEncoding;
+    };
+
+    const auto unencodedFp8Type = MakeFloatType(8u);
+    for (const auto& type : {FP8EncodingCase{tosa::DataType::fp8e4m3_t,
+                                             spv::FPEncoding::FPEncodingFloat8E4M3EXT,
+                                             spv::FPEncoding::FPEncodingFloat8E5M2EXT},
+                             FP8EncodingCase{tosa::DataType::fp8e5m2_t,
+                                             spv::FPEncoding::FPEncodingFloat8E5M2EXT,
+                                             spv::FPEncoding::FPEncodingFloat8E4M3EXT}})
+    {
+        const auto matchingType = MakeFloatType(8u, type.matchingEncoding);
+        const auto mismatchedType = MakeFloatType(8u, type.mismatchedEncoding);
+
+        EXPECT_NO_THROW(CheckDataType(&matchingType, type.dataType));
+        EXPECT_THROW(CheckDataType(&mismatchedType, type.dataType), std::invalid_argument);
+        EXPECT_THROW(CheckDataType(&unencodedFp8Type, type.dataType), std::invalid_argument);
+    }
 }
 
 TEST(ValidationUtilsTest, CheckResIdRejectsBadOperands)

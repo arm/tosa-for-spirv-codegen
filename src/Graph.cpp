@@ -316,7 +316,8 @@ static void AddAutoDetectedCapabilities(Module& module)
         }
 
         if (it->m_Operands[1].m_LiteralWord == 8u && it->m_Operands.size() > 2 &&
-            it->m_Operands[2].m_LiteralWord == static_cast<uint32_t>(FPEncoding::FPEncodingFloat8E4M3EXT))
+            (it->m_Operands[2].m_LiteralWord == static_cast<uint32_t>(FPEncoding::FPEncodingFloat8E4M3EXT) ||
+             it->m_Operands[2].m_LiteralWord == static_cast<uint32_t>(FPEncoding::FPEncodingFloat8E5M2EXT)))
         {
             AddCapability(module, Capability::CapabilityFloat8EXT);
             AddExtension(module, "SPV_EXT_float8");

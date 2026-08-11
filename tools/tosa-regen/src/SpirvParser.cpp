@@ -91,6 +91,11 @@ tosa::DataType GetDataTypeFromInstruction(const spirv::Instruction& typeInstruct
             {
                 return tosa::DataType::fp8e4m3_t;
             }
+            else if (bitWidth == 8 &&
+                     fpEncoding == static_cast<uint32_t>(spv::FPEncoding::FPEncodingFloat8E5M2EXT))
+            {
+                return tosa::DataType::fp8e5m2_t;
+            }
             throw std::invalid_argument{
                 "GetDataTypeFromInstruction: Invalid OpTypeFloat encoding instruction operands"};
         }
@@ -171,7 +176,7 @@ tosa::Attribute GetAttributeFromInstruction(const spirv::Instruction& attributeI
         {
             value >>= 16U;
         }
-        if (dataType == tosa::DataType::fp8e4m3_t)
+        if (dataType == tosa::DataType::fp8e4m3_t || dataType == tosa::DataType::fp8e5m2_t)
         {
             value &= 0xFFU;
         }

@@ -39,7 +39,8 @@ enum class DataType
     bfloat16_t = 11,
     bool_t = 12,
     fp8e4m3_t = 13,
-    null_t = 14,
+    fp8e5m2_t = 14,
+    null_t = 15,
 };
 
 inline std::string GetDataTypeName(DataType type)
@@ -59,6 +60,7 @@ inline std::string GetDataTypeName(DataType type)
         "bfloat16_t",
         "bool_t",
         "fp8e4m3_t",
+        "fp8e5m2_t",
         "null_t",
     };
     return names[static_cast<size_t>(type)];
@@ -123,7 +125,7 @@ void CastAndEmplace(T val, DataType dataType, std::vector<uint32_t>& attributeDa
     {
         bits &= 0xFFFFu;
     }
-    else if (dataType == DataType::fp8e4m3_t)
+    else if (dataType == DataType::fp8e4m3_t || dataType == DataType::fp8e5m2_t)
     {
         bits &= 0xFFu;
     }
@@ -148,7 +150,8 @@ void CastAndEmplace(const T val, const DataType dataType, std::vector<uint32_t>&
             break;
         case DataType::int8_t: attributeData.emplace_back(static_cast<uint32_t>(val & 0xFF)); break;
         case DataType::int16_t: attributeData.emplace_back(static_cast<uint32_t>(val & 0xFFFF)); break;
-        case DataType::fp8e4m3_t: attributeData.emplace_back(static_cast<uint32_t>(val & 0xFF)); break;
+        case DataType::fp8e4m3_t:
+        case DataType::fp8e5m2_t: attributeData.emplace_back(static_cast<uint32_t>(val & 0xFF)); break;
         case DataType::bfloat16_t: attributeData.emplace_back(static_cast<uint32_t>(val & 0xFFFF)); break;
         case DataType::int48_t:
         {

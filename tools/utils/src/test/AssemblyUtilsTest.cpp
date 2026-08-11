@@ -111,21 +111,31 @@ OpCapability BFloat16TypeKHR
     EXPECT_EQ(begin->m_Operands[2].m_LiteralWord, static_cast<uint32_t>(spv::FPEncoding::FPEncodingBFloat16KHR));
 }
 
-TEST(TESTUTILS, LoadSpirvDisassemblyParsesFP8E4M3Encoding)
+TEST(TESTUTILS, LoadSpirvDisassemblyParsesFP8Encoding)
 {
-    const auto module = LoadSPIRVDisassembly(R"(
+    struct FP8EncodingCase
+    {
+        const char* token;
+        spv::FPEncoding fpEncoding;
+    };
+
+    for (const auto& type : {FP8EncodingCase{"Float8E4M3EXT", spv::FPEncoding::FPEncodingFloat8E4M3EXT},
+                             FP8EncodingCase{"Float8E5M2EXT", spv::FPEncoding::FPEncodingFloat8E5M2EXT}})
+    {
+        const auto assembly = std::string{R"(
 OpCapability Float8EXT
 OpExtension "SPV_EXT_float8"
-%1 = OpTypeFloat 8 Float8E4M3EXT
-)");
+%1 = OpTypeFloat 8 )"} + type.token + "\n";
+        const auto module = LoadSPIRVDisassembly(assembly);
 
-    ASSERT_NE(module, nullptr);
-    const auto [begin, end] = module->GetInstructionsOfType(spv::Op::OpTypeFloat);
-    ASSERT_NE(begin, end);
+        ASSERT_NE(module, nullptr);
+        const auto [begin, end] = module->GetInstructionsOfType(spv::Op::OpTypeFloat);
+        ASSERT_NE(begin, end);
 
-    EXPECT_EQ(begin->m_Operands.size(), 3);
-    EXPECT_EQ(begin->m_Operands[1].m_LiteralWord, 8);
-    EXPECT_EQ(begin->m_Operands[2].m_LiteralWord, static_cast<uint32_t>(spv::FPEncoding::FPEncodingFloat8E4M3EXT));
+        EXPECT_EQ(begin->m_Operands.size(), 3);
+        EXPECT_EQ(begin->m_Operands[1].m_LiteralWord, 8);
+        EXPECT_EQ(begin->m_Operands[2].m_LiteralWord, static_cast<uint32_t>(type.fpEncoding));
+    }
 }
 
 TEST(TESTUTILS, Idempotence)

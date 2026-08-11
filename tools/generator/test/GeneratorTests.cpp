@@ -17,6 +17,7 @@
 #include <vgf/decoder.hpp>
 #include <vgf/vgf_dump.hpp>
 
+#include <algorithm>
 #include <fstream>
 
 using namespace tosa;
@@ -96,6 +97,101 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleFP8E4M3Maxpool2dMode
     ops.push_back(std::move(op));
 
     auto block = std::make_unique<TosaSerializationBasicBlock>("fp8e4m3_max_pool2d",
+                                                               "main",
+                                                               std::move(ops),
+                                                               std::move(tensors),
+                                                               std::vector<std::unique_ptr<TosaSerializationShape>>{},
+                                                               std::vector<std::string>{inputName},
+                                                               std::vector<std::string>{outputName});
+    return block;
+}
+
+std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleFP8E5M2Conv2dModel()
+{
+    std::vector<int32_t> pad = {1, 1, 1, 1};
+    std::vector<int32_t> dilation = {1, 1};
+    std::vector<int32_t> stride = {2, 2};
+    bool local_bound = true;
+    TosaConv2dAttribute attribute(pad, stride, dilation, local_bound, DType_FP16);
+
+    std::vector<std::unique_ptr<TosaSerializationTensor>> tensors;
+    std::vector<std::unique_ptr<TosaSerializationOperator>> ops;
+    std::string inputName = "input1";
+    std::string weightName = "weights";
+    std::string biasName = "bias";
+    std::string outputName = "output1";
+    std::string input_zpName = "input_zp";
+    std::string weight_zpName = "weight_zp";
+    std::vector<int32_t> inputShape = {1, 5, 5, 1};
+    std::vector<int32_t> weightShape = {1, 3, 6, 1};
+    std::vector<int32_t> biasShape = {1, 3, 6, 1};
+    std::vector<int32_t> outputShape = {1, 3, 3, 1};
+    std::vector<int32_t> zeroPointShape = {1};
+
+    auto inputTensor =
+        std::make_unique<TosaSerializationTensor>(inputName, inputShape, DType::DType_FP8E5M2, std::vector<uint8_t>{});
+    tensors.push_back(std::move(inputTensor));
+    auto weightTensor = std::make_unique<TosaSerializationTensor>(
+        weightName,
+        weightShape,
+        DType::DType_FP8E5M2,
+        std::vector<uint8_t>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18});
+    tensors.push_back(std::move(weightTensor));
+    auto biasTensor =
+        std::make_unique<TosaSerializationTensor>(biasName, biasShape, DType::DType_FP16, std::vector<uint8_t>(36, 0));
+    tensors.push_back(std::move(biasTensor));
+    auto outputTensor =
+        std::make_unique<TosaSerializationTensor>(outputName, outputShape, DType::DType_FP16, std::vector<uint8_t>{});
+    tensors.push_back(std::move(outputTensor));
+
+    auto weightOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
+                                                                      TosaNoneAttribute{},
+                                                                      std::vector<std::string>{},
+                                                                      std::vector<std::string>{weightName},
+                                                                      TosaOpLocation{});
+    ops.push_back(std::move(weightOp));
+
+    auto biasOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
+                                                                    TosaNoneAttribute{},
+                                                                    std::vector<std::string>{},
+                                                                    std::vector<std::string>{biasName},
+                                                                    TosaOpLocation{});
+    ops.push_back(std::move(biasOp));
+
+    auto input_zpTensor = std::make_unique<TosaSerializationTensor>(input_zpName,
+                                                                    zeroPointShape,
+                                                                    DType::DType_FP8E5M2,
+                                                                    std::vector<uint8_t>{0});
+    tensors.push_back(std::move(input_zpTensor));
+    auto input_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
+                                                                        TosaNoneAttribute{},
+                                                                        std::vector<std::string>{},
+                                                                        std::vector<std::string>{input_zpName},
+                                                                        TosaOpLocation{});
+    ops.push_back(std::move(input_zpOp));
+
+    auto weight_zpTensor = std::make_unique<TosaSerializationTensor>(weight_zpName,
+                                                                     zeroPointShape,
+                                                                     DType::DType_FP8E5M2,
+                                                                     std::vector<uint8_t>{0});
+    tensors.push_back(std::move(weight_zpTensor));
+    auto weight_zpOp = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_CONST,
+                                                                         TosaNoneAttribute{},
+                                                                         std::vector<std::string>{},
+                                                                         std::vector<std::string>{weight_zpName},
+                                                                         TosaOpLocation{});
+    ops.push_back(std::move(weight_zpOp));
+
+    auto op = std::make_unique<tosa::TosaSerializationOperator>(
+        Op::Op_CONV2D,
+        Attribute::Attribute_Conv2dAttribute,
+        &attribute,
+        std::vector<std::string>{inputName, weightName, biasName, input_zpName, weight_zpName},
+        std::vector<std::string>{outputName},
+        TosaOpLocation{});
+    ops.push_back(std::move(op));
+
+    auto block = std::make_unique<TosaSerializationBasicBlock>("fp8e5m2_conv2d",
                                                                "main",
                                                                std::move(ops),
                                                                std::move(tensors),
@@ -627,6 +723,66 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorRoundTripsFP8E4M3MaxPool2dVgfFil
     EXPECT_EQ(json["resources"][0]["vk_format"], "VK_FORMAT_R8_UINT");
     EXPECT_EQ(json["resources"][1]["category"], "OUTPUT");
     EXPECT_EQ(json["resources"][1]["vk_format"], "VK_FORMAT_R8_UINT");
+
+    if (std::remove(vgfName.c_str()) != 0)
+    {
+        FAIL() << "Error deleting vgf file.";
+    }
+}
+
+TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorRoundTripsFP8E5M2Conv2dVgfFile)
+{
+    auto block = GeneratorSimpleFP8E5M2Conv2dModel();
+
+    tfsc::parsers::TosaSerializationParser parser(block.get());
+
+    std::string modelName = "fp8e5m2_conv2d_single_layer";
+    std::string vgfDir = std::getenv("VGF_OUTPUT_PATH") ? std::getenv("VGF_OUTPUT_PATH") : ".";
+    std::string vgfName = modelName + ".vgf";
+    std::remove(vgfName.c_str());
+
+    auto module = parser.GenerateSPIRVModule("main");
+    auto constants = parser.GetExternalConstants();
+
+    auto regeneratedHandler = tosaregen::GetTosaSerializationHandler(module);
+    ASSERT_NE(regeneratedHandler, nullptr);
+    auto* regeneratedBlock = regeneratedHandler->GetMainRegion()->GetBlockByName("main");
+    ASSERT_NE(regeneratedBlock, nullptr);
+    EXPECT_EQ(std::count_if(regeneratedBlock->GetOperators().begin(),
+                            regeneratedBlock->GetOperators().end(),
+                            [](const auto& op) { return op->GetOp() == Op::Op_CONV2D; }),
+              1);
+
+    tfsc::parsers::TosaSerializationParser regeneratedParser(regeneratedBlock);
+    auto regeneratedModule = regeneratedParser.GenerateSPIRVModule("main");
+    const auto roundTripDiff = testutils::CompareModules(module, regeneratedModule);
+    EXPECT_TRUE(roundTripDiff.empty()) << roundTripDiff;
+
+    tfsc::vgfwriter::WriteVGF(module,
+                              tfsc::parsers::ConvertConstantDataToVoid(std::move(constants)),
+                              modelName,
+                              vgfDir,
+                              vgfName);
+
+    if (!fileExists(vgfName.c_str()))
+    {
+        FAIL() << "GeneratorRoundTripsFP8E5M2Conv2dVgfFile: Error on opening fp8e5m2_conv2d_single_layer.vgf.";
+    }
+
+    const auto json = mlsdk::vgf_dump::getFile(vgfName);
+    ASSERT_EQ(json["resources"].size(), 4);
+    EXPECT_EQ(json["resources"][0]["category"], "CONSTANT");
+    EXPECT_EQ(json["resources"][0]["vk_descriptor_type"], "none");
+    EXPECT_EQ(json["resources"][0]["vk_format"], "VK_FORMAT_R8_UINT");
+    EXPECT_EQ(json["resources"][1]["category"], "CONSTANT");
+    EXPECT_EQ(json["resources"][1]["vk_descriptor_type"], "none");
+    EXPECT_EQ(json["resources"][1]["vk_format"], "VK_FORMAT_R16_SFLOAT");
+    EXPECT_EQ(json["resources"][2]["category"], "INPUT");
+    EXPECT_EQ(json["resources"][2]["vk_descriptor_type"], "VK_DESCRIPTOR_TYPE_TENSOR_ARM");
+    EXPECT_EQ(json["resources"][2]["vk_format"], "VK_FORMAT_R8_UINT");
+    EXPECT_EQ(json["resources"][3]["category"], "OUTPUT");
+    EXPECT_EQ(json["resources"][3]["vk_descriptor_type"], "VK_DESCRIPTOR_TYPE_TENSOR_ARM");
+    EXPECT_EQ(json["resources"][3]["vk_format"], "VK_FORMAT_R16_SFLOAT");
 
     if (std::remove(vgfName.c_str()) != 0)
     {
