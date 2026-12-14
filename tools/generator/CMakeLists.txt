@@ -19,6 +19,7 @@ target_include_directories(tfsc-generator PRIVATE ${TOOLS_PATH}/generator)
 target_include_directories(tfsc-generator PRIVATE ${ARGPARSE_SOURCE_PATH}/include/argparse)
 
 # Include headers for dependencies and sub dependencies of the TOSA Serialization Library
+target_include_directories(tfsc-generator SYSTEM PRIVATE ${SERIALIZATION_LIB_GENERATED_INCLUDE_PATH})
 target_include_directories(tfsc-generator SYSTEM PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/include)
 target_include_directories(tfsc-generator SYSTEM PRIVATE ${FLATBUFFERS_SOURCE_PATH}/include)
 target_include_directories(tfsc-generator SYSTEM PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/third_party/half/include)

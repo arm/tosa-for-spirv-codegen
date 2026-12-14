@@ -11,7 +11,7 @@ TOSA_TOOLS_DIR=$EXTERNAL_DIR/tosa-tools
 
 rm -rf $TOSA_TOOLS_DIR
 
-TOSA_SERIALIZATION_LIB_REVISION="5cb61332666c6d1ee56ef4c227b20e91a9c3cc0c" # Released with TOSA Software v2026.05.0
+TOSA_SERIALIZATION_LIB_REVISION="cff9c73b74a2750d89ffea1fb0bd342d238772d6" # fix(cts): Mark SHAPE ops as part of TosaExtShape extension
 
 echo "+++ Cloning TOSA Serialization Library"
 git clone "https://gitlab.arm.com/tosa/tosa-tools.git" $TOSA_TOOLS_DIR

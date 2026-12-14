@@ -49,6 +49,8 @@ set(NLOHMANN_PATH                 "${TFSC_EXTERNAL_PATH}/json"                  
 
 # Build paths for certain dependencies
 set(SERIALIZATION_LIB_BUILD_PATH "${SERIALIZATION_LIB_SOURCE_PATH}/build"          CACHE PATH "")
+set(SERIALIZATION_LIB_GENERATED_INCLUDE_PATH
+    "${SERIALIZATION_LIB_BUILD_PATH}/include"                                      CACHE PATH "")
 set(SPIRV_TOOLS_BUILD_PATH       "${SPIRV_TOOLS_SOURCE_PATH}/build"                CACHE PATH "")
 
 # Tools path (relative to the repo root)

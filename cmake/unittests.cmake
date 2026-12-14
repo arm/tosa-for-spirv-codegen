@@ -112,7 +112,8 @@ if (BUILD_TOSA_SERIALIZATION_PARSER)
     ${TOOLS_PATH}/parsers/src
     ${TOOLS_PATH}/model-comparison/include)
 
-    target_include_directories(tosa_for_spirv_tests SYSTEM PRIVATE
+  target_include_directories(tosa_for_spirv_tests SYSTEM PRIVATE
+    ${SERIALIZATION_LIB_GENERATED_INCLUDE_PATH}
     ${SERIALIZATION_LIB_SOURCE_PATH}/include
     ${SERIALIZATION_LIB_SOURCE_PATH}/third_party/half/include
     ${FLATBUFFERS_SOURCE_PATH}/include)

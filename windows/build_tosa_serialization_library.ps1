@@ -20,6 +20,13 @@ New-Item -ItemType Directory -Path $TosaSerBuildDir | Out-Null
 Push-Location $TosaSerBuildDir
 
 $CMakeArgs = @("-DBUILD_TESTS=OFF", "-DTOSA_BUILD_GRAPH_TOOLS=OFF")
+$FlatbuffersSourceDir = Join-Path $ExternalDir "flatbuffers"
+if (Test-Path $FlatbuffersSourceDir) {
+    $FlatbuffersSourceDir = $FlatbuffersSourceDir.Replace('\','/')
+    $CMakeArgs += "-DFETCHCONTENT_SOURCE_DIR_FLATBUFFERS=$FlatbuffersSourceDir"
+} else {
+    Write-Host "No local FlatBuffers checkout found at $FlatbuffersSourceDir; using TOSA serialization FetchContent default"
+}
 if ($env:OS -notlike "*Windows_NT*") { $env:CXXFLAGS = "-fPIC" }
 
 # Patch attribute.def includes for MSVC
@@ -82,5 +89,4 @@ $Out = @"
 `$env:CMAKE_PREFIX_PATH = '$($env:CMAKE_PREFIX_PATH)'
 "@
 Set-Content (Join-Path $ExternalDir "tosa_ser_env.ps1") $Out
-
 

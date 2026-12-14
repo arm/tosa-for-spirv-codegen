@@ -71,8 +71,10 @@ else()
 endif()
 
 # Include headers for dependencies and sub dependencies of the TOSA Serialization Library
+target_include_directories(tosaregen SYSTEM PRIVATE ${SERIALIZATION_LIB_GENERATED_INCLUDE_PATH})
 target_include_directories(tosaregen SYSTEM PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/include)
 target_include_directories(tosaregen SYSTEM PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/third_party/half/include)
+target_include_directories(tosa-regen SYSTEM PRIVATE ${SERIALIZATION_LIB_GENERATED_INCLUDE_PATH})
 target_include_directories(tosa-regen SYSTEM PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/include)
 target_include_directories(tosa-regen SYSTEM PRIVATE ${SERIALIZATION_LIB_SOURCE_PATH}/third_party/half/include)
 

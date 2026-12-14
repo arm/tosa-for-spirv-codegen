@@ -12,7 +12,7 @@ TOSA_SPEC_DIR=$EXTERNAL_DIR/tosa_specification
 rm -rf $TOSA_SPEC_DIR
 
 # Pinned SHA for branch
-TOSA_SPEC_REVISION="v1.0"
+TOSA_SPEC_REVISION="v1.1.0" #SHA 47dfebb6fbaf8dfad093eee7a438e00dba907ef2
 
 echo "+++ Cloning Tosa Specification"
 git clone https://github.com/arm/tosa-specification.git $TOSA_SPEC_DIR
