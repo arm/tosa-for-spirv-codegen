@@ -142,6 +142,7 @@ DType GetTosaAccType(uint32_t idx)
         case 2: return DType::DType_FP16;
         case 3: return DType::DType_FP32;
         case 4: return DType::DType_INT48;
+        case 5: return DType::DType_BF16;
     }
     return DType::DType_UNKNOWN;
 }

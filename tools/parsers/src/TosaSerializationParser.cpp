@@ -401,6 +401,7 @@ void TosaSerializationParser::ParseOperator(TosaSerializationOperator* op, Graph
             case DType::DType_FP16: return 2;
             case DType::DType_FP32: return 3;
             case DType::DType_INT48: return 4;
+            case DType::DType_BF16: return 5;
             default:
                 throw std::runtime_error("Acc_type: Unsupported DType: " + std::to_string(static_cast<int>(dtype)));
         }
