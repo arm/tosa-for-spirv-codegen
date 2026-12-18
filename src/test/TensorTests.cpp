@@ -101,3 +101,13 @@ TEST(TOSA_FOR_SPIRV_CODEGEN, BFloat16AttributeMasksHighBits)
     ASSERT_EQ(bfloat16.GetData().size(), 1);
     EXPECT_EQ(bfloat16.GetData()[0], 0x00007F7Fu);
 }
+
+TEST(TOSA_FOR_SPIRV_CODEGEN, FP8E4M3AttributeMasksHighBits)
+{
+    using namespace tfsc::tosa;
+
+    auto fp8e4m3 = Attribute(std::vector<uint32_t>{0x1234567A}, DataType::fp8e4m3_t);
+
+    ASSERT_EQ(fp8e4m3.GetData().size(), 1);
+    EXPECT_EQ(fp8e4m3.GetData()[0], 0x0000007Au);
+}

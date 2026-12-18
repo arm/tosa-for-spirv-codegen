@@ -162,6 +162,11 @@ std::vector<Operand> ParseImmediateOperand(const std::string& token)
         return {Operand(inner)};
     }
 
+    if (token == "Float8E4M3EXT")
+    {
+        return {Operand(static_cast<uint32_t>(spv::FPEncoding::FPEncodingFloat8E4M3EXT))};
+    }
+
     if (token == "BFloat16KHR")
     {
         return {Operand(static_cast<uint32_t>(spv::FPEncoding::FPEncodingBFloat16KHR))};

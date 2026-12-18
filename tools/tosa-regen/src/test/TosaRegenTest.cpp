@@ -7,6 +7,7 @@
 #include <Graph.hpp>
 #include <Instruction.hpp>
 #include <ModuleComparator.hpp>
+#include <OpGenerator.hpp>
 #include <OpTestUtils.hpp>
 #include <Operand.hpp>
 #include <OperatorEnum.hpp>
@@ -443,6 +444,7 @@ TEST(Spirv2TosaTest, GetTosaSerializationTypeAndAccumulatorMappings)
     EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::uint32_t), ::tosa::DType_INT32);
     EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::int32_t), ::tosa::DType_INT32);
     EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::int48_t), ::tosa::DType_INT48);
+    EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::fp8e4m3_t), ::tosa::DType_FP8E4M3);
     EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::float16_t), ::tosa::DType_FP16);
     EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::float32_t), ::tosa::DType_FP32);
     EXPECT_EQ(GetTosaSerializationType(tfsc::tosa::DataType::bfloat16_t), ::tosa::DType_BF16);
@@ -456,6 +458,62 @@ TEST(Spirv2TosaTest, GetTosaSerializationTypeAndAccumulatorMappings)
     EXPECT_EQ(GetTosaAccType(4), ::tosa::DType_INT48);
     EXPECT_EQ(GetTosaAccType(0), ::tosa::DType_UNKNOWN);
     EXPECT_EQ(GetTosaAccType(99), ::tosa::DType_UNKNOWN);
+}
+
+TEST(Spirv2TosaTest, OpGeneratorParsesFP8E4M3Type)
+{
+    tfsc::spirv::Instruction fp8e4m3Type{
+        spv::Op::OpTypeFloat,
+        {tfsc::spirv::Operand{},
+         tfsc::spirv::Operand{8u},
+         tfsc::spirv::Operand{static_cast<uint32_t>(spv::FPEncoding::FPEncodingFloat8E4M3EXT)}}};
+
+    EXPECT_EQ(testutils::GetDataTypeFromInstruction(fp8e4m3Type), tfsc::tosa::DataType::fp8e4m3_t);
+}
+
+TEST(Spirv2TosaTest, OpGeneratorExtractsFP8E4M3MaxPool2d)
+{
+    const auto module = tfsc::CreateModule();
+    tfsc::tosa::Graph graph{module};
+
+    const auto input =
+        graph.AddInput(tfsc::tosa::Tensor{tfsc::tosa::DataType::fp8e4m3_t, {1, 1, 4, 4}}, 0);
+    const auto kernel = tfsc::tosa::Attribute{{2, 2}, tfsc::tosa::DataType::uint32_t, {2}};
+    const auto stride = tfsc::tosa::Attribute{{2, 2}, tfsc::tosa::DataType::uint32_t, {2}};
+    const auto pad = tfsc::tosa::Attribute{{0, 0, 0, 0}, tfsc::tosa::DataType::uint32_t, {4}};
+    const auto nanMode = tfsc::tosa::Attribute{
+        {static_cast<uint32_t>(::tosa::NanPropagationMode_PROPAGATE)}, tfsc::tosa::DataType::uint32_t, {1}};
+    const auto output = graph.AddMaxPool2dOperator(input,
+                                                   kernel,
+                                                   stride,
+                                                   pad,
+                                                   nanMode,
+                                                   tfsc::tosa::Tensor{tfsc::tosa::DataType::fp8e4m3_t, {1, 1, 2, 2}});
+    graph.AddOutput(output, 0);
+    graph.FinalizeGraph();
+
+    const auto generatedOps = testutils::Spirv2operators(module, testutils::defaultOpComparator);
+
+    ASSERT_EQ(generatedOps.size(), 1);
+    const auto& op = generatedOps[0];
+    EXPECT_EQ(op.op, tfsc::tosa::OperatorEnum::MaxPool2d);
+    ASSERT_EQ(op.inputs.size(), 1);
+    EXPECT_EQ(op.inputs[0], (tfsc::tosa::Tensor{tfsc::tosa::DataType::fp8e4m3_t, {1, 1, 4, 4}}));
+    ASSERT_EQ(op.outputs.size(), 1);
+    EXPECT_EQ(op.outputs[0], (tfsc::tosa::Tensor{tfsc::tosa::DataType::fp8e4m3_t, {1, 1, 2, 2}}));
+    ASSERT_EQ(op.attributes.size(), 4);
+    EXPECT_EQ(op.attributes[0], kernel);
+    EXPECT_EQ(op.attributes[1], stride);
+    EXPECT_EQ(op.attributes[2], pad);
+    EXPECT_EQ(op.attributes[3], nanMode);
+
+    const auto opString = testutils::OperatorToString(op);
+    EXPECT_NE(opString.find("DataType::fp8e4m3_t"), std::string::npos);
+    EXPECT_NE(opString.find("OperatorEnum::MaxPool2d"), std::string::npos);
+
+    const auto graphDefinition = testutils::OperatorToGraphDefinition(op);
+    EXPECT_NE(graphDefinition.find("AddMaxPool2dOperator"), std::string::npos);
+    EXPECT_NE(graphDefinition.find("DataType::fp8e4m3_t"), std::string::npos);
 }
 
 TEST(Spirv2TosaTest, GetTosaAttributeCreatesStructuredAttributes)

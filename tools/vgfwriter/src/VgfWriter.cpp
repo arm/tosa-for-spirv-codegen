@@ -60,6 +60,14 @@ static std::string GetVulkanFormatFromTensor(const spirv::Instruction* tensorIns
         {
             switch (rank)
             {
+                case 8u:
+                    if (typeInstruction->m_Operands.size() > 2 &&
+                        typeInstruction->m_Operands[2].m_LiteralWord ==
+                            static_cast<uint32_t>(FPEncoding::FPEncodingFloat8E4M3EXT))
+                    {
+                        return "VK_FORMAT_R8_UINT";
+                    }
+                    break;
                 case 16u: return "VK_FORMAT_R16_SFLOAT";
                 case 32u: return "VK_FORMAT_R32_SFLOAT";
                 default:;

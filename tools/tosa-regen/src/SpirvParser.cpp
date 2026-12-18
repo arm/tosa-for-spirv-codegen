@@ -81,9 +81,15 @@ tosa::DataType GetDataTypeFromInstruction(const spirv::Instruction& typeInstruct
         if (typeInstruction.m_Operands.size() == 3)
         {
             const auto fpEncoding = typeInstruction.m_Operands[2].m_LiteralWord;
-            if (bitWidth == 16 && fpEncoding == 0)
+            if (bitWidth == 16 &&
+                fpEncoding == static_cast<uint32_t>(spv::FPEncoding::FPEncodingBFloat16KHR))
             {
                 return tosa::DataType::bfloat16_t;
+            }
+            else if (bitWidth == 8 &&
+                     fpEncoding == static_cast<uint32_t>(spv::FPEncoding::FPEncodingFloat8E4M3EXT))
+            {
+                return tosa::DataType::fp8e4m3_t;
             }
             throw std::invalid_argument{
                 "GetDataTypeFromInstruction: Invalid OpTypeFloat encoding instruction operands"};
@@ -164,6 +170,10 @@ tosa::Attribute GetAttributeFromInstruction(const spirv::Instruction& attributeI
         if (dataType == tosa::DataType::bfloat16_t && (value & 0xFFFFU) == 0U)
         {
             value >>= 16U;
+        }
+        if (dataType == tosa::DataType::fp8e4m3_t)
+        {
+            value &= 0xFFU;
         }
         values.push_back(value);
 

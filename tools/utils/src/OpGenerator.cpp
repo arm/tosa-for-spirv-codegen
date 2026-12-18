@@ -37,6 +37,10 @@ tosa::DataType GetDataTypeFromInstruction(const spirv::Instruction& typeInstruct
             {
                 return tosa::DataType::bfloat16_t;
             }
+            if (bitWidth == 8 && fpEncoding == spv::FPEncoding::FPEncodingFloat8E4M3EXT)
+            {
+                return tosa::DataType::fp8e4m3_t;
+            }
             throw std::invalid_argument{"GetDataTypeFromInstruction: Invalid float type instruction operands"};
         }
         switch (bitWidth)

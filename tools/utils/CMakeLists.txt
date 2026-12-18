@@ -57,6 +57,7 @@ set(UTILS_SOURCE
     src/AssemblyUtils.cpp
     src/ValidationUtils.cpp
     src/OpTestUtils.cpp
+    src/OpGenerator.cpp
     src/EnumMaps.cpp
     src/StringUtils.cpp)
 add_library(utils ${UTILS_SOURCE})

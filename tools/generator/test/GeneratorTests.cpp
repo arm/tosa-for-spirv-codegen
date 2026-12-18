@@ -6,6 +6,7 @@
 #include <AssemblyUtils.hpp>
 #include <ModuleComparator.hpp>
 #include <TosaForSpirvCodegen.hpp>
+#include <TosaRegen.hpp>
 #include <TosaSerializationParser.hpp>
 #include <VgfWriter.hpp>
 
@@ -54,6 +55,47 @@ std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleMaxpool2dModel()
 
     // Create a tosa single-op basic block
     auto block = std::make_unique<TosaSerializationBasicBlock>("max_pool2d",
+                                                               "main",
+                                                               std::move(ops),
+                                                               std::move(tensors),
+                                                               std::vector<std::unique_ptr<TosaSerializationShape>>{},
+                                                               std::vector<std::string>{inputName},
+                                                               std::vector<std::string>{outputName});
+    return block;
+}
+
+std::unique_ptr<TosaSerializationBasicBlock> GeneratorSimpleFP8E4M3Maxpool2dModel()
+{
+    std::vector<int32_t> kernel = {2, 2};
+    std::vector<int32_t> stride = {2, 2};
+    std::vector<int32_t> pad = {0, 0, 0, 0};
+    TosaMaxPool2dAttribute attribute(kernel, stride, pad, NanPropagationMode_PROPAGATE);
+
+    std::vector<std::unique_ptr<TosaSerializationTensor>> tensors;
+    std::vector<std::unique_ptr<TosaSerializationOperator>> ops;
+    std::string inputName = "input1";
+    std::string outputName = "output1";
+    std::vector<int32_t> inputShape = {1, 1, 4, 4};
+    std::vector<int32_t> outputShape = {1, 1, 2, 2};
+
+    auto inputTensor =
+        std::make_unique<TosaSerializationTensor>(inputName, inputShape, DType::DType_FP8E4M3, std::vector<uint8_t>{});
+    tensors.push_back(std::move(inputTensor));
+    auto outputTensor = std::make_unique<TosaSerializationTensor>(outputName,
+                                                                  outputShape,
+                                                                  DType::DType_FP8E4M3,
+                                                                  std::vector<uint8_t>{});
+    tensors.push_back(std::move(outputTensor));
+
+    auto op = std::make_unique<tosa::TosaSerializationOperator>(Op::Op_MAX_POOL2D,
+                                                                Attribute::Attribute_MaxPool2dAttribute,
+                                                                &attribute,
+                                                                std::vector<std::string>{inputName},
+                                                                std::vector<std::string>{outputName},
+                                                                TosaOpLocation{});
+    ops.push_back(std::move(op));
+
+    auto block = std::make_unique<TosaSerializationBasicBlock>("fp8e4m3_max_pool2d",
                                                                "main",
                                                                std::move(ops),
                                                                std::move(tensors),
@@ -535,6 +577,57 @@ TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorWriteVgfFile)
     const auto diff = testutils::CompareModules(module, spirvmodels::SimpleMaxpool2d);
     EXPECT_TRUE(diff.empty());
     // Delete the .vgf
+    if (std::remove(vgfName.c_str()) != 0)
+    {
+        FAIL() << "Error deleting vgf file.";
+    }
+}
+
+TEST(TOSA_FOR_SPIRV_CODEGEN_GENERATOR, GeneratorRoundTripsFP8E4M3MaxPool2dVgfFile)
+{
+    auto block = GeneratorSimpleFP8E4M3Maxpool2dModel();
+
+    tfsc::parsers::TosaSerializationParser parser(block.get());
+
+    std::string modelName = "fp8e4m3_max_pool_single_layer";
+    std::string vgfDir = std::getenv("VGF_OUTPUT_PATH") ? std::getenv("VGF_OUTPUT_PATH") : ".";
+    std::string vgfName = modelName + ".vgf";
+
+    auto module = parser.GenerateSPIRVModule("main");
+    auto spirv = tfsc::WriteToBinary(module);
+    EXPECT_FALSE(spirv.empty());
+
+    auto regeneratedHandler = tosaregen::GetTosaSerializationHandler(module);
+    ASSERT_NE(regeneratedHandler, nullptr);
+    auto* regeneratedBlock = regeneratedHandler->GetMainRegion()->GetBlockByName("main");
+    ASSERT_NE(regeneratedBlock, nullptr);
+    ASSERT_EQ(regeneratedBlock->GetOperators().size(), 1);
+    EXPECT_EQ(regeneratedBlock->GetOperators()[0]->GetOp(), Op::Op_MAX_POOL2D);
+
+    tfsc::parsers::TosaSerializationParser regeneratedParser(regeneratedBlock);
+    auto regeneratedModule = regeneratedParser.GenerateSPIRVModule("main");
+    const auto roundTripDiff = testutils::CompareModules(module, regeneratedModule);
+    EXPECT_TRUE(roundTripDiff.empty()) << roundTripDiff;
+
+    tfsc::vgfwriter::WriteVGF(module,
+                              tfsc::parsers::ConvertConstantDataToVoid(parser.GetExternalConstants()),
+                              modelName,
+                              vgfDir,
+                              vgfName);
+
+    if (!fileExists(vgfName.c_str()))
+    {
+        FAIL() << "GeneratorRoundTripsFP8E4M3MaxPool2dVgfFile: Error on opening fp8e4m3_max_pool_single_layer.vgf.";
+    }
+
+    const auto json = mlsdk::vgf_dump::getFile(vgfName);
+    ASSERT_EQ(json["resources"].size(), 2);
+
+    EXPECT_EQ(json["resources"][0]["category"], "INPUT");
+    EXPECT_EQ(json["resources"][0]["vk_format"], "VK_FORMAT_R8_UINT");
+    EXPECT_EQ(json["resources"][1]["category"], "OUTPUT");
+    EXPECT_EQ(json["resources"][1]["vk_format"], "VK_FORMAT_R8_UINT");
+
     if (std::remove(vgfName.c_str()) != 0)
     {
         FAIL() << "Error deleting vgf file.";

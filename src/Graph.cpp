@@ -310,7 +310,20 @@ static void AddAutoDetectedCapabilities(Module& module)
     const auto floatTypes = module.GetInstructionsOfType(Op::OpTypeFloat);
     for (auto it = floatTypes.first; it != floatTypes.second; ++it)
     {
-        if (it->m_Operands.size() < 2 || it->m_Operands[1].m_LiteralWord != 16u)
+        if (it->m_Operands.size() < 2)
+        {
+            continue;
+        }
+
+        if (it->m_Operands[1].m_LiteralWord == 8u && it->m_Operands.size() > 2 &&
+            it->m_Operands[2].m_LiteralWord == static_cast<uint32_t>(FPEncoding::FPEncodingFloat8E4M3EXT))
+        {
+            AddCapability(module, Capability::CapabilityFloat8EXT);
+            AddExtension(module, "SPV_EXT_float8");
+            continue;
+        }
+
+        if (it->m_Operands[1].m_LiteralWord != 16u)
         {
             continue;
         }

@@ -43,6 +43,8 @@ struct TosaOperator
 bool operator==(const TosaOperator& lhs, const TosaOperator& rhs);
 bool operator!=(const TosaOperator& lhs, const TosaOperator& rhs);
 
+tosa::DataType GetDataTypeFromInstruction(const spirv::Instruction& typeInstruction);
+
 /// Comparison function type compatible with std::less for TosaOperator instances, to make TosaOperators usable
 /// with an std::set data structure
 using OperatorComparator = std::function<bool(const TosaOperator&, const TosaOperator&)>;

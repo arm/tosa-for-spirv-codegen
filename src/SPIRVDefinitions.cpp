@@ -102,6 +102,9 @@ Operand CreateDataType(const DataType datatype, Module& module)
                                              RESID,
                                              Operand{16U},
                                              Operand{FPEncoding::FPEncodingBFloat16KHR});
+        case DataType::fp8e4m3_t:
+            return module.EmplaceInstruction(
+                Op::OpTypeFloat, RESID, Operand{8U}, Operand{FPEncoding::FPEncodingFloat8E4M3EXT});
         case DataType::bool_t: return module.EmplaceInstruction(Op::OpTypeBool, RESID);
         case DataType::null_t:
             return Operand{module.EmplaceError(static_cast<uint8_t>(tfsc::TFSCError::UnsupportedType),

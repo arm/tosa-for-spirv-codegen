@@ -25,6 +25,7 @@ inline DataType GetDataTypeFromDType(const DType dType)
         case DType_INT16: return DataType::int16_t;
         case DType_INT32: return DataType::int32_t;
         case DType_INT48: return DataType::int48_t;
+        case DType_FP8E4M3: return DataType::fp8e4m3_t;
         case DType_BF16: return DataType::bfloat16_t;
         case DType_FP16: return DataType::float16_t;
         case DType_FP32: return DataType::float32_t;
@@ -44,6 +45,7 @@ inline std::vector<uint32_t> ConvertToUint32(const std::vector<uint8_t>& input, 
     {
         case DataType::bool_t:
         case DataType::int8_t:
+        case DataType::fp8e4m3_t:
         case DataType::uint8_t: paddingBytes = 3; break;
         case DataType::int16_t:
         case DataType::float16_t:

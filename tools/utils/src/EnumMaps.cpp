@@ -135,11 +135,12 @@ const std::unordered_map<std::string, spv::Capability>& GetCapabilityMap()
 {
     static const auto mapInstance = []() {
         std::unordered_map<std::string, spv::Capability> tmp;
-        tmp.reserve(11);
+        tmp.reserve(12);
         tmp.emplace("VulkanMemoryModel", spv::Capability::CapabilityVulkanMemoryModel);
         tmp.emplace("Shader", spv::Capability::CapabilityShader);
         tmp.emplace("Int8", spv::Capability::CapabilityInt8);
         tmp.emplace("Int16", spv::Capability::CapabilityInt16);
+        tmp.emplace("Float8EXT", spv::Capability::CapabilityFloat8EXT);
         tmp.emplace("Float16", spv::Capability::CapabilityFloat16);
         tmp.emplace("BFloat16TypeKHR", spv::Capability::CapabilityBFloat16TypeKHR);
         tmp.emplace("Int64", spv::Capability::CapabilityInt64);

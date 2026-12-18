@@ -64,6 +64,7 @@ TEST(SpvUtilsTest, CapabilityEnumValidation)
         {"Shader", spv::Capability::CapabilityShader},
         {"Int8", spv::Capability::CapabilityInt8},
         {"Int16", spv::Capability::CapabilityInt16},
+        {"Float8EXT", spv::Capability::CapabilityFloat8EXT},
         {"Float16", spv::Capability::CapabilityFloat16},
         {"BFloat16TypeKHR", spv::Capability::CapabilityBFloat16TypeKHR},
         {"Int64", spv::Capability::CapabilityInt64},

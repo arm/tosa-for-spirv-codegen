@@ -64,6 +64,20 @@ static bool HasExtension(const spirv::Module& module, const std::string& extensi
     return false;
 }
 
+static bool HasFloatType(const spirv::Module& module, const uint32_t bitWidth, const FPEncoding fpEncoding)
+{
+    const auto range = module.GetInstructionsOfType(Op::OpTypeFloat);
+    for (auto it = range.first; it != range.second; ++it)
+    {
+        if (it->m_Operands.size() == 3 && it->m_Operands[1].m_LiteralWord == bitWidth &&
+            it->m_Operands[2].m_LiteralWord == static_cast<uint32_t>(fpEncoding))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Demonstrate some basic assertions.
 TEST(TOSA_FOR_SPIRV_CODEGEN, BasicAssertions)
 {
@@ -156,6 +170,21 @@ TEST(TOSA_FOR_SPIRV_CODEGEN, FinalizeGraphAutoDetectsCapabilities)
     EXPECT_TRUE(HasExtension(*module, "SPV_ARM_tensors"));
     EXPECT_TRUE(HasExtension(*module, "SPV_EXT_replicated_composites"));
     EXPECT_TRUE(HasExtension(*module, "SPV_KHR_bfloat16"));
+}
+
+TEST(TOSA_FOR_SPIRV_CODEGEN, FinalizeGraphAutoDetectsFP8E4M3CapabilityAndExtension)
+{
+    const auto module = CreateModule();
+    ASSERT_TRUE(module);
+
+    Graph graph(module, "FP8E4M3CapabilityGraph");
+    const auto input = graph.AddInput(Tensor(DataType::fp8e4m3_t, {1}), 0);
+    graph.AddOutput(input, 1);
+    graph.FinalizeGraph();
+
+    EXPECT_TRUE(HasCapability(*module, Capability::CapabilityFloat8EXT));
+    EXPECT_TRUE(HasExtension(*module, "SPV_EXT_float8"));
+    EXPECT_TRUE(HasFloatType(*module, 8U, FPEncoding::FPEncodingFloat8E4M3EXT));
 }
 
 std::vector<int64_t> ExtractShapeFromTensor(const spirv::Instruction* tensorInstruction)
@@ -271,6 +300,7 @@ TEST(GraphTests, CreateDataType)
     auto float16 = CreateDataType(DataType::float16_t, *sharedModule);
     auto float32 = CreateDataType(DataType::float32_t, *sharedModule);
     auto bfloat16 = CreateDataType(DataType::bfloat16_t, *sharedModule);
+    auto fp8e4m3 = CreateDataType(DataType::fp8e4m3_t, *sharedModule);
     auto boolType = CreateDataType(DataType::bool_t, *sharedModule);
 
     CheckDataType(int4.m_InstructionPtr, DataType::int4_t);
@@ -279,6 +309,7 @@ TEST(GraphTests, CreateDataType)
     CheckDataType(float16.m_InstructionPtr, DataType::float16_t);
     CheckDataType(float32.m_InstructionPtr, DataType::float32_t);
     CheckDataType(bfloat16.m_InstructionPtr, DataType::bfloat16_t);
+    CheckDataType(fp8e4m3.m_InstructionPtr, DataType::fp8e4m3_t);
     CheckDataType(boolType.m_InstructionPtr, DataType::bool_t);
 }
 
@@ -293,6 +324,19 @@ TEST(GraphTests, BFloat16SpirvEncoding)
     EXPECT_EQ(bfloat16.m_InstructionPtr->m_Operands[1].m_LiteralWord, 16);
     EXPECT_EQ(bfloat16.m_InstructionPtr->m_Operands[2].m_LiteralWord,
               static_cast<uint32_t>(FPEncoding::FPEncodingBFloat16KHR));
+}
+
+TEST(GraphTests, FP8E4M3SpirvEncoding)
+{
+    const auto sharedModule = CreateModule();
+
+    const auto fp8e4m3 = CreateDataType(DataType::fp8e4m3_t, *sharedModule);
+
+    ASSERT_EQ(fp8e4m3.m_InstructionPtr->GetOpCode(), Op::OpTypeFloat);
+    ASSERT_EQ(fp8e4m3.m_InstructionPtr->m_Operands.size(), 3);
+    EXPECT_EQ(fp8e4m3.m_InstructionPtr->m_Operands[1].m_LiteralWord, 8);
+    EXPECT_EQ(fp8e4m3.m_InstructionPtr->m_Operands[2].m_LiteralWord,
+              static_cast<uint32_t>(FPEncoding::FPEncodingFloat8E4M3EXT));
 }
 
 TEST(GraphTests, CreateConstant)
